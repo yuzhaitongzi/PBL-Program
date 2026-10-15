@@ -16,11 +16,17 @@ export default function StudentPage() {
     activeMajorId,
     setActiveMajorId,
     visibleChapterIds,
+    visibleSectionIds,
     completedSections,
     resetProgress,
   } = useAppState();
 
-  const allSections = modules.flatMap((m) => moduleSections(m, visibleChapterIds));
+  const sectionsOf = (mod: (typeof modules)[number]) =>
+    moduleSections(mod, visibleChapterIds).filter((s) =>
+      visibleSectionIds.includes(s.id),
+    );
+
+  const allSections = modules.flatMap((m) => sectionsOf(m));
   const total = allSections.length;
   const done = allSections.filter((s) => completedSections.includes(s.id)).length;
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
@@ -63,8 +69,9 @@ export default function StudentPage() {
         <div className="mt-5">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>
-              当前专业：{activeMajor?.name}（{activeMajor?.level} 型）· 可见{" "}
-              {visibleChapterIds.length} 章 / {total} 节
+              当前专业组：{activeMajor?.name}（{activeMajor?.level} 型）· 可见{" "}
+              {visibleChapterIds.length} 章 / {total} 节 · 学时要求{" "}
+              {activeMajor?.hours} 学时
             </span>
             <span>
               {done} / {total} 节 · {percent}%
@@ -187,7 +194,7 @@ export default function StudentPage() {
       </section>
 
       {modules.map((mod) => {
-        const sections = moduleSections(mod, visibleChapterIds);
+        const sections = sectionsOf(mod);
         if (sections.length === 0) return null;
         const modDone = sections.filter((s) => completedSections.includes(s.id)).length;
 

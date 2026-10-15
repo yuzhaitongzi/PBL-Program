@@ -497,27 +497,75 @@ export const modules: ModuleDef[] = [
 export type MajorConfig = {
   id: string;
   name: string;
-  /** 可见章节，按教材顺序 */
+  /** 精确到节的可见范围（真实数据源） */
+  sectionIds: string[];
+  /** 包含哪些章，由 sectionIds 派生，保持同步 */
   chapterIds: string[];
   /** 该专业可选的难度层 */
   level: "A" | "B";
+  /** 学时要求 */
+  hours: number;
   note?: string;
 };
 
+/** 由节反推章节（按教材顺序） */
+export function chaptersOfSections(sectionIds: string[]): string[] {
+  return chapters
+    .filter((c) => c.sections.some((s) => sectionIds.includes(s.id)))
+    .map((c) => c.id);
+}
+
+/** 取若干章下的全部节 */
+export function sectionsOfChapters(chapterIds: string[]): string[] {
+  return chapters
+    .filter((c) => chapterIds.includes(c.id))
+    .flatMap((c) => c.sections.map((s) => s.id));
+}
+
 export const defaultMajors: MajorConfig[] = [
   {
-    id: "mechatronics",
-    name: "机电类",
+    id: "near-mechanical",
+    name: "机汽、材料、轨道（近机类）",
+    sectionIds: sectionsOfChapters([
+      "ch1",
+      "ch2",
+      "ch3",
+      "ch4",
+      "ch5",
+      "ch6",
+      "ch7",
+    ]),
     chapterIds: ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7"],
     level: "A",
-    note: "要求较高，覆盖到第 7 章继电接触器控制系统",
+    hours: 48,
+    note: "要求最高，覆盖到第 7 章继电接触器控制系统",
   },
   {
-    id: "chem-material",
-    name: "化工材料类",
+    id: "chem-textile",
+    name: "化工与纺织（其他工科）",
+    sectionIds: sectionsOfChapters(["ch1", "ch2", "ch3", "ch4", "ch5"]),
     chapterIds: ["ch1", "ch2", "ch3", "ch4", "ch5"],
     level: "B",
-    note: "要求较低，覆盖到第 5 章磁路和变压器",
+    hours: 40,
+    note: "覆盖到第 5 章磁路和变压器",
+  },
+  {
+    id: "industrial-design",
+    name: "工业设计",
+    sectionIds: sectionsOfChapters(["ch1", "ch2", "ch3", "ch4"]),
+    chapterIds: ["ch1", "ch2", "ch3", "ch4"],
+    level: "B",
+    hours: 32,
+    note: "侧重电路基础与交流电路，不含电机与控制部分",
+  },
+  {
+    id: "aviation-management",
+    name: "航空与管理类",
+    sectionIds: sectionsOfChapters(["ch1", "ch2", "ch3"]),
+    chapterIds: ["ch1", "ch2", "ch3"],
+    level: "B",
+    hours: 32,
+    note: "以电路基本理论与交流电路为主",
   },
 ];
 

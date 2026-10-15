@@ -19,6 +19,7 @@ export default function ChapterPage({
   const { id } = use(params);
   const {
     visibleChapterIds,
+    visibleSectionIds,
     completedSections,
     toggleSectionDone,
     activeMajor,
@@ -84,6 +85,7 @@ export default function ChapterPage({
 
       {chapter.sections.map((s) => {
         const isDone = completedSections.includes(s.id);
+        const inScope = visibleSectionIds.includes(s.id);
         const res = getResource(s.id);
         const hasContent =
           res.points.length > 0 ||
@@ -94,7 +96,11 @@ export default function ChapterPage({
           <section
             key={s.id}
             id={s.id}
-            className="scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-6"
+            className={`scroll-mt-20 rounded-2xl border p-6 ${
+              inScope
+                ? "border-slate-200 bg-white"
+                : "border-slate-200 bg-slate-50/60"
+            }`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -114,6 +120,12 @@ export default function ChapterPage({
                 {isDone ? "✓ 已完成" : "标记完成"}
               </button>
             </div>
+
+            {!inScope ? (
+              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                本节不在当前专业组的教学范围内，可作为拓展阅读。
+              </p>
+            ) : null}
 
             {s.subsections.length > 0 ? (
               <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">

@@ -10,7 +10,9 @@ import {
 } from "react";
 import {
   chapters,
+  chaptersOfSections,
   defaultMajors,
+  sectionsOfChapters,
   type MajorConfig,
   type SectionResource,
 } from "@/content/course";
@@ -21,7 +23,8 @@ import { DEFAULT_PUSH_RULE, type PushRule } from "@/lib/push";
 
 export type Role = "student" | "teacher";
 
-const LS_MAJORS = "et.majors.v1";
+// v2：专业组由两类改为四类，且可见范围精确到节
+const LS_MAJORS = "et.majors.v2";
 const LS_ACTIVE = "et.activeMajor.v1";
 const LS_DONE = "et.completed.v1";
 const LS_ROLE = "et.role.v1";
@@ -50,11 +53,14 @@ type AppStateValue = {
   removeMajor: (id: string) => void;
   updateMajor: (id: string, patch: Partial<MajorConfig>) => void;
   toggleChapter: (majorId: string, chapterId: string) => void;
+  toggleSection: (majorId: string, sectionId: string) => void;
   applyChapterRange: (majorId: string, count: number) => void;
   resetMajors: () => void;
 
   /** 当前专业可见的章节 id（按教材顺序） */
   visibleChapterIds: string[];
+  /** 当前专业可见的节 id（精确范围） */
+  visibleSectionIds: string[];
 
   completedSections: string[];
   toggleSectionDone: (sectionId: string) => void;
@@ -90,6 +96,20 @@ type AppStateValue = {
 
 const AppStateContext = createContext<AppStateValue | null>(null);
 
+/** 兼容旧数据：没有 sectionIds 时由章节展开，并同步 chapterIds 与学时 */
+function normalizeMajor(m: MajorConfig): MajorConfig {
+  const sectionIds =
+    Array.isArray(m.sectionIds) && m.sectionIds.length > 0
+      ? m.sectionIds
+      : sectionsOfChapters(Array.isArray(m.chapterIds) ? m.chapterIds : []);
+  return {
+    ...m,
+    sectionIds,
+    chapterIds: chaptersOfSections(sectionIds),
+    hours: typeof m.hours === "number" ? m.hours : 48,
+  };
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [role, setRoleState] = useState<Role>("student");
@@ -112,7 +132,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const rawMajors = localStorage.getItem(LS_MAJORS);
       if (rawMajors) {
         const parsed = JSON.parse(rawMajors) as MajorConfig[];
-        if (Array.isArray(parsed) && parsed.length > 0) setMajors(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMajors(parsed.map(normalizeMajor));
+        }
       }
       const rawActive = localStorage.getItem(LS_ACTIVE);
       if (rawActive) setActiveMajorIdState(rawActive);
@@ -206,6 +228,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return chapters.filter((c) => set.has(c.id)).map((c) => c.id);
   }, [activeMajor]);
 
+  const visibleSectionIds = useMemo(
+    () => activeMajor?.sectionIds ?? [],
+    [activeMajor],
+  );
+
   const value: AppStateValue = {
     ready,
     role,
@@ -215,16 +242,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     activeMajor,
     setActiveMajorId: setActiveMajorIdState,
     addMajor: (name) =>
-      setMajors((prev) => [
-        ...prev,
-        {
-          id: `major-${Date.now().toString(36)}`,
-          name: name.trim() || `专业 ${prev.length + 1}`,
-          chapterIds: chapters.slice(0, 4).map((c) => c.id),
-          level: "B",
-          note: "",
-        },
-      ]),
+      setMajors((prev) => {
+        const sectionIds = sectionsOfChapters(
+          chapters.slice(0, 4).map((c) => c.id),
+        );
+        return [
+          ...prev,
+          {
+            id: `major-${Date.now().toString(36)}`,
+            name: name.trim() || `专业组 ${prev.length + 1}`,
+            sectionIds,
+            chapterIds: chaptersOfSections(sectionIds),
+            level: "B" as const,
+            hours: 32,
+            note: "",
+          },
+        ];
+      }),
     removeMajor: (id) => {
       if (majors.length <= 1) return;
       const remaining = majors.filter((m) => m.id !== id);
@@ -237,28 +271,52 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setMajors((prev) =>
         prev.map((m) => {
           if (m.id !== majorId) return m;
-          const has = m.chapterIds.includes(chapterId);
-          const nextIds = has
-            ? m.chapterIds.filter((c) => c !== chapterId)
-            : chapters.filter(
-                (c) => m.chapterIds.includes(c.id) || c.id === chapterId,
-              ).map((c) => c.id);
-          return { ...m, chapterIds: nextIds };
+          const chSections = sectionsOfChapters([chapterId]);
+          const allOn = chSections.every((s) => m.sectionIds.includes(s));
+          const nextSections = allOn
+            ? m.sectionIds.filter((s) => !chSections.includes(s))
+            : [...new Set([...m.sectionIds, ...chSections])];
+          return {
+            ...m,
+            sectionIds: nextSections,
+            chapterIds: chaptersOfSections(nextSections),
+          };
+        }),
+      ),
+    toggleSection: (majorId, sectionId) =>
+      setMajors((prev) =>
+        prev.map((m) => {
+          if (m.id !== majorId) return m;
+          const nextSections = m.sectionIds.includes(sectionId)
+            ? m.sectionIds.filter((s) => s !== sectionId)
+            : [...m.sectionIds, sectionId];
+          return {
+            ...m,
+            sectionIds: nextSections,
+            chapterIds: chaptersOfSections(nextSections),
+          };
         }),
       ),
     applyChapterRange: (majorId, count) =>
       setMajors((prev) =>
-        prev.map((m) =>
-          m.id === majorId
-            ? { ...m, chapterIds: chapters.slice(0, count).map((c) => c.id) }
-            : m,
-        ),
+        prev.map((m) => {
+          if (m.id !== majorId) return m;
+          const sectionIds = sectionsOfChapters(
+            chapters.slice(0, count).map((c) => c.id),
+          );
+          return {
+            ...m,
+            sectionIds,
+            chapterIds: chaptersOfSections(sectionIds),
+          };
+        }),
       ),
     resetMajors: () => {
       setMajors(defaultMajors);
       setActiveMajorIdState(defaultMajors[0].id);
     },
     visibleChapterIds,
+    visibleSectionIds,
     completedSections,
     toggleSectionDone: (sectionId) =>
       setCompletedSections((prev) =>

@@ -59,7 +59,7 @@ export default function HomePage() {
           <p className="text-xs font-medium text-blue-600">教师端</p>
           <h2 className="mt-2 text-lg font-semibold text-slate-900">专业变体与学情监管</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            为各专业配置可见章节范围（如机电 1–7 章、化工材料 1–5 章），查看全班进度与学情。
+            为每个专业组配置可见范围（可精确到某一节）与学时要求，查看学习进度与学情。
           </p>
           <p className="mt-4 text-sm text-blue-600 group-hover:underline">进入教师端 →</p>
         </Link>
@@ -85,7 +85,8 @@ export default function HomePage() {
             >
               {m.name}
               <span className="ml-2 text-xs text-slate-400">
-                {m.chapterIds.length} 章 · {m.level} 型
+                {m.chapterIds.length} 章 · {m.sectionIds.length} 节 · {m.hours} 学时 ·{" "}
+                {m.level} 型
               </span>
             </button>
           ))}

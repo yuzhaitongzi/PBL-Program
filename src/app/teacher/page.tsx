@@ -12,11 +12,15 @@ export default function TeacherPage() {
     removeMajor,
     updateMajor,
     toggleChapter,
+    toggleSection,
     applyChapterRange,
     resetMajors,
   } = useAppState();
 
   const [newName, setNewName] = useState("");
+  const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>(
+    {},
+  );
 
   return (
     <div className="space-y-6">
@@ -28,8 +32,8 @@ export default function TeacherPage() {
               专业变体与学情监管
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              为每个专业勾选可见的章节目录。不同专业要求不同：机电类可覆盖到第 7
-              章，化工材料类到第 5 章即可。修改后学生端立即生效。
+              为每个专业组勾选可见范围与学时要求。可整章勾选，也可以点「选到节」
+              精确到某一节。修改后学生端立即生效。
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -129,8 +133,19 @@ export default function TeacherPage() {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-500">快捷范围：</span>
-              {[4, 5, 6, 7, 8].map((n) => (
+              <span className="text-xs text-slate-500">学时要求：</span>
+              <input
+                type="number"
+                min={0}
+                value={m.hours}
+                onChange={(e) =>
+                  updateMajor(m.id, { hours: Number(e.target.value) || 0 })
+                }
+                className="w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-400"
+              />
+              <span className="text-xs text-slate-400">学时</span>
+              <span className="ml-3 text-xs text-slate-500">快捷范围：</span>
+              {[3, 4, 5, 6, 7, 8].map((n) => (
                 <button
                   key={n}
                   onClick={() => applyChapterRange(m.id, n)}
@@ -139,58 +154,124 @@ export default function TeacherPage() {
                   前 {n} 章
                 </button>
               ))}
-              <span className="ml-2 text-xs text-slate-400">
-                已选 {m.chapterIds.length} 章
+              <span className="ml-auto text-xs text-slate-400">
+                已选 {m.chapterIds.length} 章 / {m.sectionIds.length} 节
               </span>
             </div>
 
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-3 space-y-2">
               {chapters.map((c) => {
-                const on = m.chapterIds.includes(c.id);
+                const chSections = c.sections.map((s) => s.id);
+                const selectedCount = chSections.filter((s) =>
+                  m.sectionIds.includes(s),
+                ).length;
+                const allOn = selectedCount === chSections.length;
+                const partial = selectedCount > 0 && !allOn;
+                const key = `${m.id}:${c.id}`;
+                const expanded = Boolean(expandedChapters[key]);
                 return (
-                  <button
+                  <div
                     key={c.id}
-                    onClick={() => toggleChapter(m.id, c.id)}
-                    className={`rounded-lg border px-3 py-2 text-left transition ${
-                      on
-                        ? "border-blue-400 bg-blue-50"
-                        : "border-slate-200 bg-white hover:border-slate-300"
+                    className={`rounded-xl border transition ${
+                      allOn
+                        ? "border-blue-300 bg-blue-50/50"
+                        : partial
+                          ? "border-blue-200 bg-white"
+                          : "border-slate-200 bg-white"
                     }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] ${
-                          on
-                            ? "border-blue-600 bg-blue-600 text-white"
-                            : "border-slate-300 text-transparent"
-                        }`}
+                    <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                      <button
+                        onClick={() => toggleChapter(m.id, c.id)}
+                        className="flex items-center gap-2"
                       >
-                        ✓
+                        <span
+                          className={`grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] ${
+                            allOn
+                              ? "border-blue-600 bg-blue-600 text-white"
+                              : partial
+                                ? "border-blue-500 bg-blue-100 text-blue-700"
+                                : "border-slate-300 text-transparent"
+                          }`}
+                        >
+                          {partial ? "–" : "✓"}
+                        </span>
+                        <span className="text-xs font-medium text-slate-700">
+                          第 {c.no} 章
+                        </span>
+                      </button>
+                      <span className="text-[11px] text-slate-500">{c.title}</span>
+                      <span className="ml-auto text-[11px] text-slate-400">
+                        {selectedCount}/{chSections.length} 节
                       </span>
-                      <span className="text-xs font-medium text-slate-700">
-                        第 {c.no} 章
-                      </span>
+                      <button
+                        onClick={() =>
+                          setExpandedChapters((prev) => ({
+                            ...prev,
+                            [key]: !expanded,
+                          }))
+                        }
+                        className="rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-500 transition hover:border-blue-300 hover:text-blue-700"
+                      >
+                        {expanded ? "收起" : "选到节"}
+                      </button>
                     </div>
-                    <p className="mt-1 pl-6 text-[11px] leading-4 text-slate-500">
-                      {c.title}
-                    </p>
-                  </button>
+                    {expanded ? (
+                      <div className="grid gap-1.5 border-t border-slate-100 px-3 py-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {c.sections.map((s) => {
+                          const on = m.sectionIds.includes(s.id);
+                          return (
+                            <button
+                              key={s.id}
+                              onClick={() => toggleSection(m.id, s.id)}
+                              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${
+                                on
+                                  ? "bg-blue-50 text-blue-800"
+                                  : "text-slate-600 hover:bg-slate-50"
+                              }`}
+                            >
+                              <span
+                                className={`grid h-3.5 w-3.5 shrink-0 place-items-center rounded border text-[9px] ${
+                                  on
+                                    ? "border-blue-600 bg-blue-600 text-white"
+                                    : "border-slate-300 text-transparent"
+                                }`}
+                              >
+                                ✓
+                              </span>
+                              <span className="w-10 shrink-0 text-[10px] text-slate-400">
+                                {s.id.replace(/^s/, "")}
+                              </span>
+                              <span className="flex-1 truncate text-xs">
+                                {s.title}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
 
             <div className="mt-4 rounded-lg bg-slate-50 px-4 py-3">
               <p className="text-xs text-slate-500">
-                学生端预览：共{" "}
-                {modules.reduce(
-                  (n, mod) => n + moduleSections(mod, m.chapterIds).length,
-                  0,
-                )}{" "}
-                节，覆盖
-                {modules
-                  .filter((mod) => moduleSections(mod, m.chapterIds).length > 0)
-                  .map((mod) => ` 模块${mod.order}`)
-                  .join("、")}
+                学生端预览：
+                {(() => {
+                  const visible = m.sectionIds.length;
+                  const mods = modules
+                    .map((mod) => ({
+                      order: mod.order,
+                      count: moduleSections(mod, m.chapterIds).filter((s) =>
+                        m.sectionIds.includes(s.id),
+                      ).length,
+                    }))
+                    .filter((x) => x.count > 0);
+                  return `共 ${visible} 节 · 学时要求 ${m.hours} 学时 · 覆盖 ${
+                    mods.map((x) => `模块${x.order}`).join("、") || "无"
+                  }`;
+                })()}
               </p>
             </div>
           </div>
