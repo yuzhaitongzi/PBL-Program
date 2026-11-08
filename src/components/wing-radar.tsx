@@ -39,8 +39,14 @@ export function WingRadar({
       .join(" ");
 
   return (
-    <div className="flex flex-col items-center">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+    <div className="flex w-full min-w-0 flex-col items-center">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="h-auto w-full"
+        style={{ maxWidth: size }}
+      >
         {[25, 50, 75, 100].map((v) => (
           <polygon
             key={v}

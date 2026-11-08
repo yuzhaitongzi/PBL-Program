@@ -36,58 +36,58 @@ export default function TeacherPage() {
               精确到某一节。修改后学生端立即生效。
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <Link
               href="/teacher/projects"
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700 sm:px-4"
             >
               项目工坊
             </Link>
             <Link
               href="/teacher/homework"
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700 sm:px-4"
             >
               作业辅导
             </Link>
             <Link
               href="/teacher/tasks"
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700 sm:px-4"
             >
               预习导航
             </Link>
             <Link
               href="/teacher/push"
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700 sm:px-4"
             >
               分层推送
             </Link>
             <Link
               href="/teacher/quiz"
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700 sm:px-4"
             >
               课堂快测
             </Link>
             <Link
               href="/teacher/diagnostics"
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700 sm:px-4"
             >
               诊断学情
             </Link>
             <Link
               href="/teacher/questions"
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:text-blue-700 sm:px-4"
             >
               题库管理
             </Link>
             <Link
               href="/teacher/resources"
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+              className="rounded-lg bg-blue-600 px-3 py-2 text-center text-sm font-medium text-white transition hover:bg-blue-700 sm:px-4"
             >
               资源编辑
             </Link>
             <button
               onClick={resetMajors}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-500 transition hover:border-slate-300"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-500 transition hover:border-slate-300"
             >
               恢复默认
             </button>
@@ -282,7 +282,7 @@ export default function TeacherPage() {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="新增专业名称，例如：能源动力类"
-            className="w-64 rounded-lg border border-slate-200 px-3 py-1.5 text-sm outline-none focus:border-blue-400"
+            className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm outline-none focus:border-blue-400 sm:w-64"
           />
           <button
             onClick={() => {

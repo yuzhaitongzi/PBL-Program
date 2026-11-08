@@ -434,13 +434,13 @@ function ProjectionView({
   const max = Math.max(1, ...dist.map((d) => d.count));
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-white p-10">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-white p-5 sm:p-10">
       <div className="mx-auto max-w-5xl">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-500">
             {session.title} · 第 {index + 1} / {session.questions.length} 题
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => onIndex(Math.max(0, index - 1))}
               disabled={index === 0}
@@ -464,7 +464,7 @@ function ProjectionView({
           </div>
         </div>
 
-        <p className="mt-8 text-3xl font-medium leading-relaxed text-slate-900">
+        <p className="mt-6 text-xl font-medium leading-relaxed text-slate-900 sm:mt-8 sm:text-3xl">
           {question.stem}
         </p>
 
@@ -490,7 +490,7 @@ function ProjectionView({
               question.type === "judge" ? "" : (question.options ?? [])[i] ?? "";
             const isAnswer = d.label === question.answer;
             return (
-              <div key={d.label} className="flex items-center gap-4">
+              <div key={d.label} className="flex items-center gap-2 sm:gap-4">
                 <span
                   className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border text-base ${
                     isAnswer
@@ -500,7 +500,9 @@ function ProjectionView({
                 >
                   {label}
                 </span>
-                <span className="w-64 shrink-0 text-lg text-slate-800">{text}</span>
+                <span className="min-w-0 flex-1 text-sm text-slate-800 sm:w-64 sm:flex-none sm:text-lg">
+                  {text}
+                </span>
                 <div className="h-4 flex-1 overflow-hidden rounded-full bg-slate-100">
                   <div
                     className={`h-full rounded-full ${
@@ -509,7 +511,7 @@ function ProjectionView({
                     style={{ width: `${(d.count / max) * 100}%` }}
                   />
                 </div>
-                <span className="w-20 shrink-0 text-right text-base text-slate-600">
+                <span className="w-14 shrink-0 text-right text-sm text-slate-600 sm:w-20 sm:text-base">
                   {d.count} 人
                 </span>
               </div>
@@ -517,7 +519,7 @@ function ProjectionView({
           })}
         </div>
 
-        <div className="mt-10 flex items-center gap-6 text-lg">
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-base sm:mt-10 sm:text-lg">
           <span className="text-slate-600">
             正确率{" "}
             <span className="font-semibold text-slate-900">

@@ -92,9 +92,9 @@ export default function ResourceEditorPage() {
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[300px_1fr]">
-        <aside className="rounded-2xl border border-slate-200 bg-white p-3">
-          <div className="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[300px_1fr]">
+        <aside className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3">
+          <div className="max-h-[70vh] min-w-0 space-y-3 overflow-y-auto pr-1">
             {chapters.map((c) => (
               <div key={c.id}>
                 <p className="px-2 py-1 text-[11px] font-medium text-slate-400">
@@ -108,7 +108,7 @@ export default function ResourceEditorPage() {
                       <li key={s.id}>
                         <button
                           onClick={() => setSelectedId(s.id)}
-                          className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition ${
+                          className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition ${
                             on
                               ? "bg-blue-50 font-medium text-blue-700"
                               : "text-slate-600 hover:bg-slate-50"
@@ -131,7 +131,7 @@ export default function ResourceEditorPage() {
           </div>
         </aside>
 
-        <section className="space-y-4">
+        <section className="min-w-0 space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-6">
             <p className="text-xs text-slate-400">
               第 {selectedChapter?.no} 章 · {selectedSection?.id.replace(/^s/, "")}

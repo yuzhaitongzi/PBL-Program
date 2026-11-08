@@ -110,7 +110,7 @@ export default function StudentQuizPage() {
               inputMode="numeric"
               maxLength={6}
               placeholder="输入大屏上的六位数字"
-              className="mt-2 w-56 rounded-lg border border-slate-200 px-4 py-3 font-mono text-2xl tracking-[0.2em] outline-none focus:border-blue-400"
+              className="mt-2 w-full max-w-xs rounded-lg border border-slate-200 px-4 py-3 font-mono text-2xl tracking-[0.2em] outline-none focus:border-blue-400"
             />
           </label>
           <label className="block">
@@ -119,7 +119,7 @@ export default function StudentQuizPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="姓名或学号"
-              className="mt-2 w-56 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400"
+              className="mt-2 w-full max-w-xs rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400"
             />
           </label>
           {error ? <p className="text-xs text-red-600">{error}</p> : null}

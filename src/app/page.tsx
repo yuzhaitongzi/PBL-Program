@@ -11,7 +11,7 @@ export default function HomePage() {
 
   return (
     <div className="space-y-8">
-      <section className="rounded-2xl border border-slate-200 bg-white p-8">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
         <p className="text-xs font-medium tracking-wide text-blue-600">
           上海工程技术大学 · 工程训练中心
         </p>

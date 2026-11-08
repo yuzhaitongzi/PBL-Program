@@ -200,7 +200,7 @@ export default function TeacherHomeworkPage() {
             type="datetime-local"
             value={due}
             onChange={(e) => setDue(e.target.value)}
-            className="mt-1 w-64 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400"
+            className="mt-1 w-full max-w-xs rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400"
           />
         </label>
 
