@@ -104,6 +104,14 @@ function normalizeMajor(m: MajorConfig): MajorConfig {
   };
 }
 
+function saveLocalValue(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage can be blocked or full. Keep the current settings usable in memory.
+  }
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const { completedSections, changeProgress } = useAccount();
@@ -166,27 +174,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(LS_MAJORS, JSON.stringify(majors));
+    if (ready) saveLocalValue(LS_MAJORS, JSON.stringify(majors));
   }, [majors, ready]);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(LS_ACTIVE, activeMajorId);
+    if (ready) saveLocalValue(LS_ACTIVE, activeMajorId);
   }, [activeMajorId, ready]);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(LS_RESOURCES, JSON.stringify(resourceOverrides));
+    if (ready) saveLocalValue(LS_RESOURCES, JSON.stringify(resourceOverrides));
   }, [resourceOverrides, ready]);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(LS_QUESTIONS, JSON.stringify(questionBank));
+    if (ready) saveLocalValue(LS_QUESTIONS, JSON.stringify(questionBank));
   }, [questionBank, ready]);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(LS_DIAGNOSTICS, JSON.stringify(diagnostics));
+    if (ready) saveLocalValue(LS_DIAGNOSTICS, JSON.stringify(diagnostics));
   }, [diagnostics, ready]);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(LS_PUSH_RULE, JSON.stringify(pushRule));
+    if (ready) saveLocalValue(LS_PUSH_RULE, JSON.stringify(pushRule));
   }, [pushRule, ready]);
 
   const questions = useMemo(() => {
