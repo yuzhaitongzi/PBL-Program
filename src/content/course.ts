@@ -639,12 +639,15 @@ export const EMPTY_RESOURCE: SectionResource = {
   case: { title: "", body: "" },
 };
 
-/** 课程关系图节点（形式类，链接可在教师端配置） */
+/** 课程关系图节点与课程介绍 */
 export type CourseNode = {
   id: string;
   name: string;
   relation: "self" | "prerequisite" | "follow-up" | "related";
   desc: string;
+  overview: string;
+  topics: string[];
+  connection?: string;
   url?: string;
 };
 
@@ -654,35 +657,86 @@ export const courseGraph: CourseNode[] = [
     name: "电工技术",
     relation: "self",
     desc: "本课程。电路基本理论、交流电路、暂态分析与电气控制。",
+    overview: "《电工技术》从电路模型和基本定律出发，训练直流、交流电路与暂态过程的分析能力，并将这些方法用于理解电机和电气控制。",
+    topics: [
+      "电路模型、基尔霍夫定律与直流电路分析",
+      "正弦交流电路、阻抗与功率",
+      "一阶电路的暂态分析",
+      "电机、继电接触器控制与 PLC 基础",
+    ],
   },
   {
     id: "electronics",
     name: "电子技术",
     relation: "follow-up",
     desc: "二极管、三极管与基本放大电路。需要本课程的电路分析方法。",
+    overview: "电子技术介绍常见半导体器件的工作特性，以及如何利用这些器件实现整流、稳压和信号放大。",
+    topics: [
+      "二极管的伏安特性与整流",
+      "三极管的工作状态与偏置",
+      "基本放大电路与静态工作点",
+    ],
+    connection: "分析二极管导通状态或求三极管静态工作点时，会用到《电工技术》中的基尔霍夫定律、等效电路和直流分析方法。",
   },
   {
     id: "analog",
     name: "模拟电子技术",
     relation: "follow-up",
     desc: "放大、反馈、运放与电源电路。依赖正弦交流与阻抗概念。",
+    overview: "模拟电子技术研究如何处理连续变化的信号。课程从放大电路出发，进一步讨论反馈、频率响应与常见模拟电路的设计。",
+    topics: [
+      "小信号等效电路与放大电路",
+      "频率响应与负反馈",
+      "集成运算放大器及其应用",
+      "整流、滤波与稳压电源",
+    ],
+    connection: "《电工技术》中的正弦交流、阻抗和等效电路，是分析放大电路增益、输入输出阻抗与滤波特性的基础。",
   },
   {
     id: "digital",
     name: "数字电子技术",
     relation: "related",
     desc: "逻辑门、组合与时序逻辑。与本课程 PLC 部分衔接。",
+    overview: "数字电子技术以高、低电平表示信息，研究如何通过逻辑电路实现判断、运算、存储和控制。",
+    topics: [
+      "数制、编码与逻辑代数",
+      "逻辑门与组合逻辑电路",
+      "触发器、计数器与时序逻辑电路",
+    ],
+    connection: "逻辑门中的与、或、非关系，可以与《电工技术》PLC 部分的串联、并联和取反逻辑对照理解。",
   },
   {
     id: "signals",
     name: "信号与系统",
     relation: "follow-up",
     desc: "信号的频域分析与系统响应。依赖相量与暂态分析基础。",
+    overview: "信号与系统研究信号的表示，以及系统如何对输入信号产生响应。它把电路中的分析方法推广到更一般的线性时不变系统。",
+    topics: [
+      "连续时间与离散时间信号",
+      "线性时不变系统与卷积",
+      "傅里叶分析与频率响应",
+      "拉普拉斯变换与系统响应",
+    ],
+    connection: "《电工技术》使用相量分析正弦稳态，并通过 RC、RL 电路分析暂态。信号与系统将这些实例扩展到一般输入信号和系统模型。",
   },
   {
     id: "physics",
     name: "大学物理",
     relation: "prerequisite",
     desc: "电磁学基础。本课程的前置课程。",
+    overview: "大学物理介绍多种基本物理现象。与《电工技术》衔接最紧密的是电磁学，它帮助学生理解电路模型背后的物理过程。",
+    topics: [
+      "电场、电势与电势差",
+      "电容与电场储能",
+      "磁场、电磁感应与楞次定律",
+    ],
+    connection: "电势差帮助理解电路中的电压，电场储能对应电容模型，电磁感应则为理解电感、变压器和电机提供基础。",
   },
 ];
+
+export const courseRelationLabels: Record<CourseNode["relation"], string> = {
+  self: "本课程",
+  prerequisite: "前置",
+  "follow-up": "后续",
+  related: "相关",
+};

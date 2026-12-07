@@ -1,13 +1,5 @@
-"use client";
-
-import { courseGraph, type CourseNode } from "@/content/course";
-
-const RELATION_LABEL: Record<CourseNode["relation"], string> = {
-  self: "本课程",
-  prerequisite: "前置",
-  "follow-up": "后续",
-  related: "相关",
-};
+import Link from "next/link";
+import { courseGraph, courseRelationLabels, type CourseNode } from "@/content/course";
 
 const RELATION_STYLE: Record<CourseNode["relation"], string> = {
   self: "border-blue-500 bg-blue-600 text-white",
@@ -18,6 +10,30 @@ const RELATION_STYLE: Record<CourseNode["relation"], string> = {
 
 const RX = 36;
 const RY = 38;
+
+function CourseCard({ node, className = "" }: { node: CourseNode; className?: string }) {
+  const isMain = node.relation === "self";
+
+  return (
+    <Link
+      href={`/courses/${node.id}`}
+      className={`group block rounded-xl border px-3.5 py-3 shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 ${RELATION_STYLE[node.relation]} ${className}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold group-hover:underline">{node.name}</span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {!isMain && (
+            <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-[10px]">
+              {courseRelationLabels[node.relation]}
+            </span>
+          )}
+          <span aria-hidden="true" className="text-xs">→</span>
+        </div>
+      </div>
+      <p className="mt-1 text-[11px] leading-4 opacity-85">{node.desc}</p>
+    </Link>
+  );
+}
 
 export default function CoursesPage() {
   const self = courseGraph.find((n) => n.relation === "self")!;
@@ -40,14 +56,14 @@ export default function CoursesPage() {
           《电工技术》与关联课程
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          以本课程为中心，展示与前置、后续、相关课程的衔接关系。节点链接由教师在后台配置，
-          配置后点击即可跳转到对应课程平台。
+          点击任意课程，查看主要学习内容与课程衔接。
         </p>
       </section>
 
       <section className="hidden rounded-2xl border border-slate-200 bg-white p-4 md:block">
         <div className="relative h-[520px] w-full">
           <svg
+            aria-hidden="true"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             className="absolute inset-0 h-full w-full"
@@ -66,16 +82,8 @@ export default function CoursesPage() {
             ))}
           </svg>
 
-          <div
-            className="absolute -translate-x-1/2 -translate-y-1/2"
-            style={{ left: "50%", top: "50%" }}
-          >
-            <div className="w-44 rounded-xl border-2 border-blue-500 bg-blue-600 px-4 py-3 text-center text-white shadow-sm">
-              <p className="text-sm font-semibold">{self.name}</p>
-              <p className="mt-1 text-[11px] leading-4 text-blue-100">
-                电路基本理论 · 交流电路 · 暂态分析 · 电气控制
-              </p>
-            </div>
+          <div className="absolute top-1/2 left-1/2 w-44 -translate-x-1/2 -translate-y-1/2">
+            <CourseCard node={self} className="border-2" />
           </div>
 
           {positioned.map(({ node, left, top }) => (
@@ -84,55 +92,16 @@ export default function CoursesPage() {
               className="absolute w-44 -translate-x-1/2 -translate-y-1/2"
               style={{ left: `${left}%`, top: `${top}%` }}
             >
-              <div
-                className={`rounded-xl border px-3.5 py-3 shadow-sm ${RELATION_STYLE[node.relation]}`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium">{node.name}</p>
-                  <span className="shrink-0 rounded-full bg-black/5 px-1.5 py-0.5 text-[10px]">
-                    {RELATION_LABEL[node.relation]}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] leading-4 opacity-80">{node.desc}</p>
-                {node.url ? (
-                  <div className="mt-2">
-                    <a
-                      href={node.url}
-                      className="text-[11px] text-blue-700 underline"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      跳转课程 →
-                    </a>
-                  </div>
-                ) : null}
-              </div>
+              <CourseCard node={node} />
             </div>
           ))}
         </div>
       </section>
 
       <section className="space-y-3 md:hidden">
-        <div className="rounded-xl border-2 border-blue-500 bg-blue-600 px-4 py-3 text-white">
-          <p className="text-sm font-semibold">{self.name}</p>
-          <p className="mt-1 text-[11px] text-blue-100">{self.desc}</p>
-        </div>
-        {others.map((node) => (
-          <div
-            key={node.id}
-            className={`rounded-xl border px-4 py-3 ${RELATION_STYLE[node.relation]}`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium">{node.name}</p>
-              <span className="rounded-full bg-black/5 px-2 py-0.5 text-[10px]">
-                {RELATION_LABEL[node.relation]}
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] opacity-80">{node.desc}</p>
-          </div>
-        ))}
+        <CourseCard node={self} className="border-2" />
+        {others.map((node) => <CourseCard key={node.id} node={node} />)}
       </section>
-
     </div>
   );
 }
