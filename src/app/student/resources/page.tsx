@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useStudentLearning } from "@/components/student-learning";
 import { useMemo, useState } from "react";
 import { useAppState } from "@/components/app-state";
 import {
@@ -24,7 +25,6 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 export default function StudentResourcesPage() {
   const {
     questions,
-    diagnostics,
     activeMajor,
     visibleChapterIds,
     pushRule,
@@ -44,6 +44,7 @@ export default function StudentResourcesPage() {
 
   const majorLevel = activeMajor?.level ?? "B";
   const thresholds = thresholdsFor(pushRule, majorLevel);
+  const { records: { diagnostic: diagnostics } } = useStudentLearning();
   const allItems = diagnostics.flatMap((d) => d.items);
 
   const pushItems = useMemo(

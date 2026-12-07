@@ -8,7 +8,7 @@ import { useHomeworkBoard } from "@/lib/homework";
 import { useTaskBoard } from "@/lib/task";
 import { buildTeachingDigest } from "@/lib/teaching-digest";
 
-/** 教师端：教学助理，可读取本机学情数据 */
+/** 教师端：教学助理，汇总账号学情与本机教学记录 */
 export function TeacherAgentWidget() {
   const { activeMajor, diagnostics } = useAppState();
   const { items: chatQuestions } = useAgentLog();
@@ -61,7 +61,7 @@ export function TeacherAgentWidget() {
     <AgentPanel
       title={TEACHER_AGENT_NAME}
       greeting="我是《电工技术》课程的教学助理。可以帮你归纳学生提问、定位易错点和薄弱知识点、找出错得最多的题，并给出备课与讲评建议。"
-      hint="我依据的是本机采集到的学情数据；数据很少时会提醒你样本量不足。"
+      hint="我可以汇总已同步账号的章节进度、诊断结果、作业与补练情况。"
       suggestionsPool={TEACHER_QUESTIONS}
       accent="slate"
       endpoint="/api/teacher-chat"

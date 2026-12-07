@@ -50,4 +50,5 @@ export async function requirePageAccount(area: "student" | "teacher") {
   const snapshot = await getServerAccount(new Headers(await headers()));
   if (!snapshot?.user) redirect("/login");
   if (area === "teacher" && snapshot.user.role !== "teacher") redirect("/student");
+  return snapshot.user;
 }

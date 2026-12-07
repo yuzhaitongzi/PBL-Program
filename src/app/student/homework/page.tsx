@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useStudentLearning } from "@/components/student-learning";
 import { useMemo, useState } from "react";
 import { useAppState } from "@/components/app-state";
 import { QUESTION_TYPE_LABEL } from "@/content/questions";
@@ -16,9 +17,15 @@ import { formatDue, remainingText } from "@/lib/task";
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 export default function StudentHomeworkPage() {
-  const { diagnostics, pushRule, activeMajor } = useAppState();
-  const { board, mutate } = useHomeworkBoard();
+  const { pushRule, activeMajor } = useAppState();
+  const { board: { homeworks: localHomeworks } } = useHomeworkBoard();
+  const { records, pending, save } = useStudentLearning();
+  const diagnostics = records.diagnostic;
+  const homeworksById = new Map(localHomeworks.map((homework) => [homework.id, homework]));
+  for (const { homework } of records.submission) homeworksById.set(homework.id, homework);
+  const submissions = records.submission.map(({ submission }) => submission);
 
+  const [openedAt] = useState(Date.now);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [openWrong, setOpenWrong] = useState(true);
@@ -29,19 +36,19 @@ export default function StudentHomeworkPage() {
   );
   const basicThreshold = thresholdsFor(pushRule, activeMajor?.level ?? "B").basic;
 
-  const homeworks = [...board.homeworks].sort(
+  const homeworks = [...homeworksById.values()].sort(
     (a, b) => b.createdAt - a.createdAt,
   );
   const active = homeworks.find((h) => h.id === activeId) ?? null;
   const mySubmission = active
-    ? board.submissions.find((s) => s.homeworkId === active.id)
+    ? submissions.find((s) => s.homeworkId === active.id)
     : undefined;
 
-  const allWrong = board.submissions.flatMap((s) =>
+  const allWrong = submissions.flatMap((s) =>
     s.results
       .filter((r) => !r.correct)
       .map((r) => {
-        const hw = board.homeworks.find((h) => h.id === s.homeworkId);
+        const hw = homeworksById.get(s.homeworkId);
         const item = hw?.items.find((i) => i.questionId === r.questionId);
         return item ? { item, result: r, submittedAt: s.submittedAt } : null;
       })
@@ -57,7 +64,7 @@ export default function StudentHomeworkPage() {
       mastery,
       basicThreshold,
     });
-    mutate((b) => ({ ...b, submissions: [sub, ...b.submissions] }));
+    void save({ action: "submission", record: { homework: active, submission: sub } });
   }
 
   return (
@@ -80,8 +87,8 @@ export default function StudentHomeworkPage() {
       ) : !active ? (
         <section className="space-y-4">
           {homeworks.map((hw) => {
-            const sub = board.submissions.find((s) => s.homeworkId === hw.id);
-            const overdue = hw.dueAt !== null && hw.dueAt < Date.now();
+            const sub = submissions.find((s) => s.homeworkId === hw.id);
+            const overdue = hw.dueAt !== null && hw.dueAt < openedAt;
             return (
               <div
                 key={hw.id}
@@ -317,6 +324,7 @@ export default function StudentHomeworkPage() {
               <>
                 <button
                   onClick={submit}
+                  disabled={pending}
                   className="rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700"
                 >
                   提交作业

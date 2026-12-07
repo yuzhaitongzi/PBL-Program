@@ -1,3 +1,4 @@
+import { StudentLearning } from "@/components/student-learning";
 import { AgentWidget } from "@/components/agent-widget";
 import { requirePageAccount } from "@/lib/account-server";
 
@@ -6,10 +7,10 @@ export default async function StudentLayout({
 }: {
   children: React.ReactNode;
 }) {
-  await requirePageAccount("student");
+  const user = await requirePageAccount("student");
   return (
     <>
-      {children}
+      <StudentLearning key={user.id} userId={user.id}>{children}</StudentLearning>
       <AgentWidget />
     </>
   );

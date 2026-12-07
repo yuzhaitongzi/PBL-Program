@@ -2,16 +2,14 @@ import { NextRequest } from "next/server";
 import { buildTeacherSystemPrompt, type ChatMessage } from "@/lib/agent";
 import { digestToText, type TeachingDigest } from "@/lib/teaching-digest";
 import { streamChat } from "@/lib/llm";
-import { getServerAccount } from "@/lib/account-server";
+import { LEARNING_SUMMARY_PATH, type LearningSummary } from "@/lib/learning-contract";
+import { learningSummaryToText } from "@/lib/learning-summary";
+import { getServerAccount, requestAccountWorker } from "@/lib/account-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/**
- * 教师端智能体：学情数据存在浏览器本地，
- * 由前端把聚合后的摘要一并发来，服务端拼进系统提示词。
- */
 export async function POST(req: NextRequest) {
   const account = await getServerAccount(req.headers);
   if (!account) return Response.json({ error: "账号服务暂不可用" }, { status: 503 });
@@ -31,11 +29,14 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: "没有收到消息内容" }, { status: 400 });
   }
 
-  const digestText = body?.digest ? digestToText(body.digest) : "";
+  const cloudResponse = await requestAccountWorker(LEARNING_SUMMARY_PATH, { headers: req.headers });
+  if (!cloudResponse.ok) return Response.json({ error: "线上学情暂不可用，请稍后重试" }, { status: 503 });
+  const cloudSummary: LearningSummary = await cloudResponse.json();
+  const digestText = [learningSummaryToText(cloudSummary), body?.digest ? digestToText(body.digest) : ""].join("\n\n");
 
   return streamChat({
     system: buildTeacherSystemPrompt(digestText),
     messages,
-    sources: ["本机学情数据"],
+    sources: body?.digest ? ["线上账号学情", "本机教学记录"] : ["线上账号学情"],
   });
 }

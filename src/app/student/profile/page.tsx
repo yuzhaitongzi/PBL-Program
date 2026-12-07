@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useStudentLearning } from "@/components/student-learning";
 import { useAppState } from "@/components/app-state";
 import { chapters } from "@/content/course";
 import { masteryByChapter, masteryByPoint, masteryLevel } from "@/lib/diagnostic";
 
 export default function ProfilePage() {
-  const { diagnostics, completedSections, activeMajor, clearDiagnostics } =
-    useAppState();
+  const { completedSections, activeMajor } = useAppState();
+  const { records, pending, save } = useStudentLearning();
+  const diagnostics = records.diagnostic;
 
   const allItems = diagnostics.flatMap((d) => d.items);
   const byPoint = masteryByPoint(allItems);
@@ -30,7 +32,7 @@ export default function ProfilePage() {
         </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {[
           { label: "测评次数", value: diagnostics.length },
           {
@@ -40,6 +42,8 @@ export default function ProfilePage() {
               : "—",
           },
           { label: "已标记完成的节数", value: completedSections.length },
+          { label: "已提交的作业", value: records.submission.length },
+          { label: "已完成的补练", value: records.practice.filter((task) => task.completedAt !== null).length },
         ].map((s) => (
           <div
             key={s.label}
@@ -128,8 +132,9 @@ export default function ProfilePage() {
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-900">测评记录</h2>
               <button
+                disabled={pending}
                 onClick={() => {
-                  if (confirm("确定清空全部测评记录吗？")) clearDiagnostics();
+                  if (confirm("确定清空当前账号的全部测评记录吗？")) void save({ action: "clear-diagnostics" });
                 }}
                 className="text-xs text-slate-400 transition hover:text-red-600"
               >

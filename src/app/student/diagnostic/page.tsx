@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useStudentLearning } from "@/components/student-learning";
 import { useState } from "react";
 import { useAppState } from "@/components/app-state";
 import { chapters } from "@/content/course";
@@ -21,7 +22,8 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const COUNT_OPTIONS = [5, 10, 15, 20];
 
 export default function DiagnosticPage() {
-  const { questions, visibleChapterIds, activeMajor, saveDiagnostic } = useAppState();
+  const { questions, visibleChapterIds, activeMajor } = useAppState();
+  const { save, pending } = useStudentLearning();
 
   const [phase, setPhase] = useState<Phase>("setup");
   const [selectedChapters, setSelectedChapters] = useState<string[]>(
@@ -50,10 +52,10 @@ export default function DiagnosticPage() {
     setPhase("quiz");
   }
 
-  function submit() {
+  async function submit() {
     const items = buildItems(paper, answers);
     const rec: DiagnosticRecord = {
-      id: `d-${Date.now().toString(36)}`,
+      id: record?.id ?? crypto.randomUUID(),
       at: Date.now(),
       majorId: activeMajor?.id ?? "",
       majorName: activeMajor?.name ?? "未指定专业",
@@ -62,8 +64,8 @@ export default function DiagnosticPage() {
       score: items.filter((i) => i.correct).length,
       total: items.length,
     };
-    saveDiagnostic(rec);
     setRecord(rec);
+    if (!await save({ action: "diagnostic", record: rec })) return;
     setPhase("result");
   }
 
@@ -192,6 +194,7 @@ export default function DiagnosticPage() {
             </p>
             <button
               onClick={submit}
+              disabled={pending}
               className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
             >
               提交并查看结果
@@ -286,6 +289,7 @@ export default function DiagnosticPage() {
 
           <button
             onClick={submit}
+            disabled={pending}
             className="w-full rounded-2xl bg-blue-600 py-3 text-sm font-medium text-white transition hover:bg-blue-700"
           >
             提交并查看结果

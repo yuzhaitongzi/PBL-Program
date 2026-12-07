@@ -1,3 +1,4 @@
+import { LEARNING_BODY_LIMIT, LEARNING_PATH } from "@/lib/learning-contract";
 import { requestAccountWorker } from "@/lib/account-server";
 import { ACCOUNT_PATH, PROGRESS_PATH, SEND_CODE_PATH, SIGN_IN_PATH, SIGN_OUT_PATH } from "@/lib/account-contract";
 
@@ -5,6 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const allowed = new Set([
+  `GET ${LEARNING_PATH}`, `POST ${LEARNING_PATH}`,
   `GET ${ACCOUNT_PATH}`, "GET /api/account/health",
   `POST ${PROGRESS_PATH}`, `POST ${SEND_CODE_PATH}`, `POST ${SIGN_IN_PATH}`, `POST ${SIGN_OUT_PATH}`,
 ]);
@@ -19,7 +21,7 @@ async function forward(request: Request) {
     }
     // Cap the body before forwarding it to the account service.
     const reader = request.body?.getReader();
-    const bytes = new Uint8Array(4096);
+    const bytes = new Uint8Array(path === LEARNING_PATH ? LEARNING_BODY_LIMIT : 4096);
     let length = 0;
     if (reader) {
       while (true) {

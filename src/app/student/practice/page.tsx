@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useStudentLearning } from "@/components/student-learning";
 import { useMemo, useState } from "react";
 import { useAppState } from "@/components/app-state";
 import { QUESTION_TYPE_LABEL } from "@/content/questions";
@@ -8,92 +9,70 @@ import {
   generatePracticeIds,
   gradeItem,
   pointsMatchLoose,
-  useHomeworkBoard,
+  snapshotItem,
 } from "@/lib/homework";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 export default function StudentPracticePage() {
   const { questions } = useAppState();
-  const { board, mutate } = useHomeworkBoard();
-
+  const { records, pending, save } = useStudentLearning();
   const [answers, setAnswers] = useState<Record<string, Record<string, string>>>({});
 
-  /** 从所有作业错题里提取需要补练的知识点 */
   const wrongPoints = useMemo(() => {
     const map = new Map<string, { correct: number; total: number }>();
-    board.submissions.forEach((s) => {
-      const hw = board.homeworks.find((h) => h.id === s.homeworkId);
-      if (!hw) return;
-      s.results.forEach((r) => {
-        const item = hw.items.find((i) => i.questionId === r.questionId);
-        if (!item) return;
-        item.points.forEach((p) => {
-          const cur = map.get(p) ?? { correct: 0, total: 0 };
-          cur.total += 1;
-          if (r.correct) cur.correct += 1;
-          map.set(p, cur);
-        });
-      });
-    });
+    function add(points: string[], correct: boolean) {
+      for (const point of points) {
+        const row = map.get(point) ?? { correct: 0, total: 0 };
+        row.total += 1;
+        if (correct) row.correct += 1;
+        map.set(point, row);
+      }
+    }
+    for (const record of records.diagnostic) {
+      for (const item of record.items) add(item.points, item.correct);
+    }
+    for (const { homework, submission } of records.submission) {
+      for (const result of submission.results) {
+        const item = homework.items.find((item) => item.questionId === result.questionId);
+        if (item) add(item.points, result.correct);
+      }
+    }
     return [...map.entries()]
-      .map(([point, v]) => ({
-        point,
-        correct: v.correct,
-        total: v.total,
-        rate: v.total === 0 ? 0 : v.correct / v.total,
-      }))
+      .map(([point, row]) => ({ point, ...row, rate: row.correct / row.total }))
+      .filter((row) => row.rate < 1)
       .sort((a, b) => a.rate - b.rate);
-  }, [board]);
+  }, [records]);
 
-  const homeworkQuestionIds = board.homeworks.flatMap((h) =>
-    h.items.map((i) => i.questionId),
+  const homeworkQuestionIds = records.submission.flatMap(({ homework }) =>
+    homework.items.map((item) => item.questionId),
   );
 
-  function practiceFor(point: string) {
-    return board.practice.find((p) => p.point === point);
+  function itemsFor(task: (typeof records.practice)[number]) {
+    return task.items ?? questions.filter((question) => task.questionIds.includes(question.id)).map(snapshotItem);
   }
 
-  function createPractice(point: string) {
+  function createPractice(point: string, createdAt: number) {
     const ids = generatePracticeIds(point, questions, homeworkQuestionIds, 3);
-    if (ids.length === 0) return;
-    mutate((b) => ({
-      ...b,
-      practice: [
-        {
-          id: `p-${Date.now().toString(36)}`,
-          point,
-          createdAt: Date.now(),
-          questionIds: ids,
-          answers: {},
-          completedAt: null,
-          score: null,
-          total: ids.length,
-        },
-        ...b.practice,
-      ],
-    }));
+    const items = ids.flatMap((id) => {
+      const question = questions.find((q) => q.id === id);
+      return question ? [snapshotItem(question)] : [];
+    });
+    if (!items.length) return;
+    void save({ action: "practice", record: {
+      id: crypto.randomUUID(), point, createdAt, questionIds: ids,
+      items, answers: {}, completedAt: null, score: null, total: items.length,
+    } });
   }
 
-  function submitPractice(taskId: string, point: string) {
-    const ans = answers[taskId] ?? {};
-    const task = board.practice.find((p) => p.id === taskId);
-    if (!task) return;
-    const items = task.questionIds
-      .map((id) => questions.find((q) => q.id === id))
-      .filter((q): q is NonNullable<typeof q> => Boolean(q));
-    const score = items.filter(
-      (q) =>
-        (ans[q.id] ?? "").trim().toUpperCase() === q.answer.trim().toUpperCase(),
-    ).length;
-    mutate((b) => ({
-      ...b,
-      practice: b.practice.map((p) =>
-        p.id === taskId
-          ? { ...p, answers: ans, score, total: items.length, completedAt: Date.now() }
-          : p,
-      ),
-    }));
+  function submitPractice(task: (typeof records.practice)[number], completedAt: number) {
+    const items = itemsFor(task);
+    if (items.length !== task.questionIds.length) return;
+    const chosen = answers[task.id] ?? {};
+    const score = items.filter((item) => gradeItem(item, chosen[item.questionId] ?? "")).length;
+    void save({ action: "practice", record: {
+      ...task, answers: chosen, score, completedAt, items,
+    } });
   }
 
   return (
@@ -104,33 +83,33 @@ export default function StudentPracticePage() {
         </Link>
         <h1 className="mt-2 text-xl font-semibold text-slate-900">个性化补练</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          系统从作业错题中提取薄弱知识点，自动匹配新的练习题。
+          系统从诊断测评和作业错题中提取薄弱知识点，自动匹配新的练习题。
           完成补练后会记录效果，用于观察该知识点的掌握变化。
         </p>
       </section>
 
-      {wrongPoints.length === 0 ? (
+      {wrongPoints.length === 0 && records.practice.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center">
           <p className="text-sm text-slate-500">
-            还没有可用的错题数据。先完成一次课后作业，系统就能据此生成补练。
+            完成诊断测评或课后作业后，系统会根据错题生成补练建议。
           </p>
           <Link
-            href="/student/homework"
+            href="/student/diagnostic"
             className="mt-4 inline-block rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
           >
-            去做作业
+            去做诊断测评
           </Link>
         </section>
       ) : (
         <>
           <section className="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="text-sm font-semibold text-slate-900">作业错因分布</h2>
+            <h2 className="text-sm font-semibold text-slate-900">待巩固知识点</h2>
             <p className="mt-1 text-xs text-slate-500">
-              按知识点统计作业正确率，正确率低的排在前面。
+              按知识点统计诊断测评和作业正确率，正确率低的排在前面。
             </p>
             <div className="mt-4 space-y-2">
               {wrongPoints.map((row) => {
-                const task = practiceFor(row.point);
+                const task = records.practice.find((p) => p.point === row.point);
                 return (
                   <div
                     key={row.point}
@@ -160,7 +139,8 @@ export default function StudentPracticePage() {
                       </span>
                     ) : (
                       <button
-                        onClick={() => createPractice(row.point)}
+                        disabled={pending}
+                        onClick={() => createPractice(row.point, Date.now())}
                         className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700"
                       >
                         生成补练
@@ -172,17 +152,15 @@ export default function StudentPracticePage() {
             </div>
           </section>
 
-          {board.practice.length > 0 ? (
+          {records.practice.length > 0 ? (
             <section className="space-y-4">
               <h2 className="text-sm font-semibold text-slate-900">
-                补练任务（{board.practice.length}）
+                补练任务（{records.practice.length}）
               </h2>
-              {[...board.practice]
+              {[...records.practice]
                 .sort((a, b) => b.createdAt - a.createdAt)
                 .map((task) => {
-                  const items = task.questionIds
-                    .map((id) => questions.find((q) => q.id === id))
-                    .filter((q): q is NonNullable<typeof q> => Boolean(q));
+                  const items = itemsFor(task);
                   const done = task.completedAt !== null;
                   const before = wrongPoints.find((w) =>
                     pointsMatchLoose(w.point, task.point),
@@ -216,14 +194,14 @@ export default function StudentPracticePage() {
                       <div className="mt-4 space-y-3">
                         {items.map((q, idx) => {
                           const chosen = done
-                            ? (task.answers[q.id] ?? "")
-                            : (answers[task.id]?.[q.id] ?? "");
+                            ? (task.answers[q.questionId] ?? "")
+                            : (answers[task.id]?.[q.questionId] ?? "");
                           const isCorrect =
                             q.answer.trim().toUpperCase() ===
                             chosen.trim().toUpperCase();
                           return (
                             <div
-                              key={q.id}
+                              key={q.questionId}
                               className={`rounded-xl border p-4 ${
                                 done
                                   ? isCorrect
@@ -268,7 +246,7 @@ export default function StudentPracticePage() {
                                             ...prev,
                                             [task.id]: {
                                               ...(prev[task.id] ?? {}),
-                                              [q.id]: letter,
+                                              [q.questionId]: letter,
                                             },
                                           }))
                                         }
@@ -304,7 +282,7 @@ export default function StudentPracticePage() {
                                             ...prev,
                                             [task.id]: {
                                               ...(prev[task.id] ?? {}),
-                                              [q.id]: v,
+                                              [q.questionId]: v,
                                             },
                                           }))
                                         }
@@ -348,7 +326,8 @@ export default function StudentPracticePage() {
                       {!done ? (
                         <div className="mt-4 flex items-center gap-3">
                           <button
-                            onClick={() => submitPractice(task.id, task.point)}
+                            disabled={pending || items.length !== task.questionIds.length}
+                            onClick={() => submitPractice(task, Date.now())}
                             className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
                           >
                             提交补练
@@ -368,7 +347,7 @@ export default function StudentPracticePage() {
                             效果追踪
                           </p>
                           <p className="mt-1 text-sm text-slate-700">
-                            该知识点作业正确率{" "}
+                            该知识点诊断与作业正确率{" "}
                             {before ? `${Math.round(before.rate * 100)}%` : "—"}
                             ，补练正确率{" "}
                             <span className="font-medium text-slate-900">
