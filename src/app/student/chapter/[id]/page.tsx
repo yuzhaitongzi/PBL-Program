@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { useAppState } from "@/components/app-state";
+import { useAccount } from "@/components/account-state";
+import { ProgressFeedback } from "@/components/progress-feedback";
 import {
   chapterById,
   modules,
@@ -17,6 +19,7 @@ export default function ChapterPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const { user, pending } = useAccount();
   const {
     visibleChapterIds,
     visibleSectionIds,
@@ -83,6 +86,7 @@ export default function ChapterPage({
         ) : null}
       </section>
 
+      <ProgressFeedback />
       {chapter.sections.map((s) => {
         const isDone = completedSections.includes(s.id);
         const inScope = visibleSectionIds.includes(s.id);
@@ -110,6 +114,7 @@ export default function ChapterPage({
                 </h2>
               </div>
               <button
+                disabled={!user || pending}
                 onClick={() => toggleSectionDone(s.id)}
                 className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs transition ${
                   isDone

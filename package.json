@@ -4,16 +4,19 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3100",
+    "dev:worker": "wrangler d1 migrations apply pblprogram --local --config worker/wrangler.jsonc && wrangler dev --config worker/wrangler.jsonc --port 8787 --env-file \"$PWD/.env.development.local\" --env-file \"$PWD/.env.resend.local\"",
     "build": "next build",
     "start": "next start -p 3100",
     "lint": "eslint"
   },
   "dependencies": {
+    "better-auth": "1.7.29",
     "next": "16.3.8",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261203.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -21,7 +24,8 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "4.171.0"
   },
   "packageManager": "pnpm@11.25.0"
 }

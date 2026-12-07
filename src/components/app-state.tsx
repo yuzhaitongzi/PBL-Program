@@ -20,14 +20,11 @@ import { getDefaultResource } from "@/content/resources";
 import { defaultQuestions, type Question } from "@/content/questions";
 import type { DiagnosticRecord } from "@/lib/diagnostic";
 import { DEFAULT_PUSH_RULE, type PushRule } from "@/lib/push";
-
-export type Role = "student" | "teacher";
+import { useAccount } from "@/components/account-state";
 
 // v2：专业组由两类改为四类，且可见范围精确到节
 const LS_MAJORS = "et.majors.v2";
 const LS_ACTIVE = "et.activeMajor.v1";
-const LS_DONE = "et.completed.v1";
-const LS_ROLE = "et.role.v1";
 const LS_RESOURCES = "et.resources.v1";
 const LS_QUESTIONS = "et.questions.v1";
 const LS_DIAGNOSTICS = "et.diagnostics.v1";
@@ -41,9 +38,6 @@ type QuestionBankState = {
 
 type AppStateValue = {
   ready: boolean;
-
-  role: Role;
-  setRole: (role: Role) => void;
 
   majors: MajorConfig[];
   activeMajorId: string;
@@ -112,10 +106,9 @@ function normalizeMajor(m: MajorConfig): MajorConfig {
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [role, setRoleState] = useState<Role>("student");
+  const { completedSections, changeProgress } = useAccount();
   const [majors, setMajors] = useState<MajorConfig[]>(defaultMajors);
   const [activeMajorId, setActiveMajorIdState] = useState<string>(defaultMajors[0].id);
-  const [completedSections, setCompletedSections] = useState<string[]>([]);
   const [resourceOverrides, setResourceOverrides] = useState<
     Record<string, SectionResource>
   >({});
@@ -138,13 +131,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       }
       const rawActive = localStorage.getItem(LS_ACTIVE);
       if (rawActive) setActiveMajorIdState(rawActive);
-      const rawDone = localStorage.getItem(LS_DONE);
-      if (rawDone) {
-        const parsed = JSON.parse(rawDone) as string[];
-        if (Array.isArray(parsed)) setCompletedSections(parsed);
-      }
-      const rawRole = localStorage.getItem(LS_ROLE);
-      if (rawRole === "student" || rawRole === "teacher") setRoleState(rawRole);
       const rawResources = localStorage.getItem(LS_RESOURCES);
       if (rawResources) {
         const parsed = JSON.parse(rawResources) as Record<string, SectionResource>;
@@ -188,14 +174,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [activeMajorId, ready]);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(LS_DONE, JSON.stringify(completedSections));
-  }, [completedSections, ready]);
-
-  useEffect(() => {
-    if (ready) localStorage.setItem(LS_ROLE, role);
-  }, [role, ready]);
-
-  useEffect(() => {
     if (ready) localStorage.setItem(LS_RESOURCES, JSON.stringify(resourceOverrides));
   }, [resourceOverrides, ready]);
 
@@ -235,8 +213,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const value: AppStateValue = {
     ready,
-    role,
-    setRole: setRoleState,
     majors,
     activeMajorId,
     activeMajor,
@@ -318,13 +294,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     visibleChapterIds,
     visibleSectionIds,
     completedSections,
-    toggleSectionDone: (sectionId) =>
-      setCompletedSections((prev) =>
-        prev.includes(sectionId)
-          ? prev.filter((s) => s !== sectionId)
-          : [...prev, sectionId],
-      ),
-    resetProgress: () => setCompletedSections([]),
+    toggleSectionDone: (sectionId) => {
+      void changeProgress({ action: "mark", sectionId, completed: !completedSections.includes(sectionId) });
+    },
+    resetProgress: () => { void changeProgress({ action: "reset" }); },
     resourceOverrides,
     getResource: (sectionId) =>
       resourceOverrides[sectionId] ?? getDefaultResource(sectionId),

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { buildSystemPrompt, type ChatMessage } from "@/lib/agent";
 import { retrieve } from "@/lib/knowledge";
 import { streamChat } from "@/lib/llm";
+import { getServerAccount } from "@/lib/account-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,9 @@ export const maxDuration = 60;
 
 /** 学生端智能体：先检索课程资料，再交给模型回答 */
 export async function POST(req: NextRequest) {
+  const account = await getServerAccount(req.headers);
+  if (!account) return Response.json({ error: "账号服务暂不可用" }, { status: 503 });
+  if (!account.user) return Response.json({ error: "请先登录" }, { status: 401 });
   const body = (await req.json().catch(() => null)) as
     | { messages?: ChatMessage[] }
     | null;

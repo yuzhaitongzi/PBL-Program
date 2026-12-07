@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { AppStateProvider } from "@/components/app-state";
 import { SiteNav } from "@/components/site-nav";
+import { AccountProvider } from "@/components/account-state";
 
 export const metadata: Metadata = {
   title: "电工技术 · 三旋翼 PBL 智能教学平台",
@@ -17,12 +18,14 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" className="h-full">
       <body className="min-h-full">
-        <AppStateProvider>
-          <SiteNav />
-          <main className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-8">
-            {children}
-          </main>
-        </AppStateProvider>
+        <AccountProvider>
+          <AppStateProvider>
+            <SiteNav />
+            <main className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-8">
+              {children}
+            </main>
+          </AppStateProvider>
+        </AccountProvider>
       </body>
     </html>
   );

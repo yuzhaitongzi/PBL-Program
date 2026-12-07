@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useAppState } from "@/components/app-state";
+import { useAccount } from "@/components/account-state";
+import { ProgressFeedback } from "@/components/progress-feedback";
 import {
   chapterById,
   moduleSections,
@@ -10,6 +12,7 @@ import {
 } from "@/content/course";
 
 export default function StudentPage() {
+  const { user, pending } = useAccount();
   const {
     majors,
     activeMajor,
@@ -43,7 +46,10 @@ export default function StudentPage() {
             </p>
           </div>
           <button
-            onClick={resetProgress}
+            disabled={!user || pending || completedSections.length === 0}
+            onClick={() => {
+              if (confirm("清空当前账号的章节学习进度？")) resetProgress();
+            }}
             className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-500 transition hover:border-slate-300"
           >
             清空学习进度
@@ -84,6 +90,7 @@ export default function StudentPage() {
             />
           </div>
         </div>
+        <ProgressFeedback showImport />
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useAccount } from "@/components/account-state";
 import { useAppState } from "@/components/app-state";
 import { chapters, modules, RESOURCE_KINDS } from "@/content/course";
 
 export default function HomePage() {
+  const { user } = useAccount();
   const { majors, activeMajor, setActiveMajorId, completedSections } = useAppState();
 
   const totalSections = chapters.reduce((n, c) => n + c.sections.length, 0);
@@ -39,7 +41,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2">
+      <section className={`grid gap-4 ${user?.role === "teacher" ? "md:grid-cols-2" : ""}`}>
         <Link
           href="/student"
           className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-blue-300 hover:shadow-sm"
@@ -52,17 +54,19 @@ export default function HomePage() {
           <p className="mt-4 text-sm text-blue-600 group-hover:underline">进入学生端 →</p>
         </Link>
 
-        <Link
-          href="/teacher"
-          className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-blue-300 hover:shadow-sm"
-        >
-          <p className="text-xs font-medium text-blue-600">教师端</p>
-          <h2 className="mt-2 text-lg font-semibold text-slate-900">专业变体与学情监管</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            为每个专业组配置可见范围（可精确到某一节）与学时要求，查看学习进度与学情。
-          </p>
-          <p className="mt-4 text-sm text-blue-600 group-hover:underline">进入教师端 →</p>
-        </Link>
+        {user?.role === "teacher" ? (
+          <Link
+            href="/teacher"
+            className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-blue-300 hover:shadow-sm"
+          >
+            <p className="text-xs font-medium text-blue-600">教师端</p>
+            <h2 className="mt-2 text-lg font-semibold text-slate-900">专业变体与学情监管</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              为每个专业组配置可见范围（可精确到某一节）与学时要求，查看学习进度与学情。
+            </p>
+            <p className="mt-4 text-sm text-blue-600 group-hover:underline">进入教师端 →</p>
+          </Link>
+        ) : null}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6">

@@ -102,6 +102,33 @@ src/
 - 学生端智能体：右下角悬浮窗，流式对话，回答基于课程资料并标出来源
 - 教师端教学助理：归纳学生提问、定位易错点与薄弱知识点、找出错得最多的题、给出备课建议
 
+## 邮箱登录与章节进度
+
+本地开发分别运行 `pnpm dev:worker` 和 `pnpm dev`，再访问
+`http://localhost:3100/login`。Worker 启动命令会先应用本地 D1 迁移。
+
+- 根目录的 `.env.resend.local` 填写 `RESEND_API_KEY`、`EMAIL_FROM` 和 `TEACHER_EMAILS`。
+  多个教师邮箱用英文逗号分隔。使用 `onboarding@resend.dev` 时，收件地址须为注册 Resend 的邮箱。
+- 新检出的工作区需创建 `.env.development.local`。设置
+  `APP_ORIGIN=http://localhost:3100`、`ACCOUNT_WORKER_URL=http://127.0.0.1:8787`，
+  并分别用 `openssl rand -hex 32` 生成 `PROXY_SHARED_SECRET` 和 `BETTER_AUTH_SECRET`。
+
+EdgeOne Pages 预览部署使用以下配置。
+
+1. 使用 `pnpm exec wrangler login` 登录 Cloudflare，确认账户拥有 `pblprogram`。
+   使用 `pnpm exec wrangler d1 migrations apply pblprogram --remote --config worker/wrangler.jsonc` 应用迁移。
+2. 使用 `pnpm exec wrangler deploy --config worker/wrangler.jsonc` 部署 Worker。
+   给 Worker 配置 `APP_ORIGIN`、`EMAIL_FROM`、`TEACHER_EMAILS`，以及
+   `PROXY_SHARED_SECRET`、`BETTER_AUTH_SECRET`、`RESEND_API_KEY` 三个加密变量。
+   为线上环境生成独立密钥。
+3. 给 EdgeOne Pages 预览环境配置 `APP_ORIGIN`、`ACCOUNT_WORKER_URL` 和 `PROXY_SHARED_SECRET`，然后重新部署。
+   双方的 `APP_ORIGIN` 都填实际访问的 EdgeOne 站点协议和域名，末尾不加斜杠。双方使用同一个转发密钥。
+4. 查询站内 `/api/account/health` 验证 Worker 和 D1 连通，再测试真实发信、刷新保留会话、
+   教师页面访问控制、退出，以及同一邮箱在两个设备上看到同一份进度。生产环境使用对应的站点地址和 Worker 配置，再进行一次验收。
+
+账号、会话和章节完成记录保存在 D1。学生可以在课程地图确认导入本机旧章节进度。
+作业、诊断、课堂快测、PBL 等教学数据目前仍保存在浏览器。
+
 ## 大模型配置
 
 学生端智能体需要配置一个大模型。在项目根目录的 `.env.local` 中填写：
