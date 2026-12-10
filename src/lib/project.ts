@@ -255,15 +255,20 @@ export function useProjectBoard() {
     if (!user) return Promise.resolve(false);
     const next = fn(board);
     if (user.role === "teacher") {
+      const operations: Promise<boolean>[] = [];
       if (JSON.stringify(next.projects) !== JSON.stringify(board.projects)) {
-        update("shared", user.id, (data) => {
+        operations.push(update("shared", user.id, (data) => {
           const previous = (data ?? EMPTY_PROJECT_BOARD) as ProjectBoard;
           return { projects: fn({ ...board, projects: previous.projects ?? [] }).projects };
-        });
+        }));
       }
       if (JSON.stringify(next.evaluations) !== JSON.stringify(board.evaluations) && studentId) {
-        update("evaluation", studentId, () => next.evaluations.filter((item) => item.role === "teacher"));
+        operations.push(update("evaluation", studentId, (data) => {
+          const previous = Array.isArray(data) ? data as Evaluation[] : [];
+          return fn({ ...board, evaluations: previous }).evaluations.filter((item) => item.role === "teacher");
+        }));
       }
+      return Promise.all(operations).then((results) => results.every(Boolean));
     } else {
       return update("personal", user.id, (data) => {
         const previous = (data ?? EMPTY_PROJECT_BOARD) as ProjectBoard;
@@ -271,7 +276,6 @@ export function useProjectBoard() {
         return { progress: revised.progress, submissions: revised.submissions, evaluations: revised.evaluations.filter((item) => item.role === "self") };
       });
     }
-    return Promise.resolve(true);
   }
   function resetAll() { mutate((value) => ({ ...value, projects: [] })); }
   function importLegacy() {

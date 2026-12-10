@@ -11,23 +11,53 @@ const bodySchema = z.object({
   userId: z.string().min(1).max(200),
   data: z.unknown(),
 });
-const object = z.record(z.string(), z.unknown());
-const arrays = z.array(object).max(500);
+const id = z.string().min(1).max(200);
+const text = z.string().max(30000);
+const time = z.number().finite().nonnegative();
+const ids = z.array(id).max(500);
+const images = z.array(z.string().max(1_500_000)).max(30);
+const scores = z.record(id, z.number().min(0).max(100));
+const evaluation = z.object({ id, projectId: id, role: z.enum(["self", "teacher"]), scores,
+  comment: text, evaluatedAt: time });
+const evaluations = z.array(evaluation).max(500);
+const question = z.object({ questionId: id, chapterId: id, sectionId: id,
+  points: z.array(text).max(100), type: z.enum(["single", "multiple", "judge", "calc"]),
+  stem: text, options: z.array(text).max(20).optional(), answer: text,
+  explanation: text, images: images.optional() });
+const response = z.object({ id, student: text, answers: z.record(id, text),
+  submittedAt: time, score: z.number().min(0), total: z.number().min(0) });
 const definitions = {
-  projects: z.object({ projects: arrays }),
-  tasks: z.object({ tasks: arrays }),
-  homework: z.object({ homeworks: arrays }),
-  quiz: z.object({ code: z.string().regex(/^\d{6}$/), createdAt: z.number(), title: z.string(),
-    chapterIds: z.array(z.string()), questions: arrays, status: z.enum(["open", "closed"]), responses: arrays }).nullable(),
+  projects: z.object({ projects: z.array(z.object({ id, title: text, drivingQuestion: text,
+    scenario: text, chapterIds: ids,
+    triWing: z.object({ design: text, engineering: text, management: text }),
+    deliverable: z.enum(["report", "slides", "both"]),
+    milestones: z.array(z.object({ id, title: text, desc: text, dueAt: time.nullable() })).max(100),
+    rubric: z.array(z.object({ id, wing: z.enum(["design", "engineering", "management"]),
+      name: text, desc: text, weight: z.number().min(0).max(100) })).max(100),
+    startAt: time.nullable(), endAt: time.nullable(), published: z.boolean(), createdAt: time,
+  })).max(500) }),
+  tasks: z.object({ tasks: z.array(z.object({ id, title: text, chapterIds: ids, sectionIds: ids,
+    goals: z.array(text).max(100), requirement: text, dueAt: time.nullable(), createdAt: time,
+    closed: z.boolean() })).max(500) }),
+  homework: z.object({ homeworks: z.array(z.object({ id, title: text, chapterIds: ids,
+    items: z.array(question.extend({ difficulty: z.enum(["易", "中", "难"]) })).max(500),
+    dueAt: time.nullable(), createdAt: time, closed: z.boolean() })).max(500) }),
+  quiz: z.object({ code: z.string().regex(/^\d{6}$/), createdAt: time, title: text,
+    chapterIds: ids, questions: z.array(question).min(1).max(50),
+    status: z.enum(["open", "closed"]), responses: z.array(response).max(500) }).nullable(),
 };
 const personal = {
-  projects: z.object({ progress: object, submissions: arrays, evaluations: arrays }),
-  tasks: z.object({ completions: object, questions: arrays }),
+  projects: z.object({
+    progress: z.record(id, z.record(id, z.object({ done: z.boolean(), inquiry: text,
+      reflection: text, updatedAt: time }))),
+    submissions: z.array(z.object({ id, projectId: id, deliverable: z.enum(["report", "slides"]),
+      title: text, summary: text, link: z.string().max(4000), images, submittedAt: time })).max(500),
+    evaluations: z.array(evaluation.extend({ role: z.literal("self") })).max(500),
+  }),
+  tasks: z.object({ completions: z.record(id, ids),
+    questions: z.array(z.object({ id, taskId: id, text, at: time })).max(500) }),
   homework: z.never(),
-  quiz: z.object({ code: z.string().regex(/^\d{6}$/), createdAt: z.number(), response: z.object({
-    id: z.string(), student: z.string(), answers: z.record(z.string(), z.string()),
-    submittedAt: z.number(), score: z.number(), total: z.number(),
-  }) }),
+  quiz: z.object({ code: z.string().regex(/^\d{6}$/), createdAt: time, response }),
 };
 const empty = (): ClassroomDocument => ({ revision: 0, data: null });
 
@@ -74,7 +104,7 @@ export async function writeClassroom(db: D1Database, user: AccountUser, input: u
   if (scope === "evaluation" && kind !== "projects") return { status: 400, error: "评价类型无效" };
   if (scope === "shared" && !definitions[kind].safeParse(data).success) return { status: 400, error: "发布内容格式无效" };
   if (scope === "personal" && !personal[kind].safeParse(data).success) return { status: 400, error: "学生记录格式无效" };
-  if (scope === "evaluation" && (!arrays.safeParse(data).success || !await db.prepare('SELECT id FROM "user" WHERE id = ?').bind(userId).first())) {
+  if (scope === "evaluation" && (!evaluations.safeParse(data).success || !await db.prepare('SELECT id FROM "user" WHERE id = ?').bind(userId).first())) {
     return { status: 400, error: "学生评价格式无效" };
   }
   if (kind === "quiz" && scope === "personal") {
@@ -98,7 +128,7 @@ export async function writeClassroom(db: D1Database, user: AccountUser, input: u
   }
   const owner = scope === "shared" ? "shared" : scope === "evaluation" ? `evaluation:${userId}` : user.id;
   const payload = JSON.stringify(storedData);
-  if (!payload || payload.length > 3_500_000) return { status: 413, error: "内容过大，请减少图片或使用作品链接" };
+  if (!payload || new TextEncoder().encode(payload).byteLength > 1_900_000) return { status: 413, error: "内容过大，请减少图片或使用作品链接" };
   const row = revision === 0
     ? await db.prepare("INSERT OR IGNORE INTO classroom_document (kind, owner_id, revision, payload) VALUES (?, ?, 1, ?) RETURNING revision").bind(kind, owner, payload).first()
     : await db.prepare("UPDATE classroom_document SET payload = ?, revision = revision + 1 WHERE kind = ? AND owner_id = ? AND revision = ? RETURNING revision").bind(payload, kind, owner, revision).first();

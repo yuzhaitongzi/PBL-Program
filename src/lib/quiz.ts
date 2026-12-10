@@ -173,6 +173,8 @@ export function useQuizSession() {
     const record = student.document.data as { code?: string; createdAt?: number; response?: QuizResponse } | null;
     return record && record.code === shared?.code && record.createdAt === shared?.createdAt && record.response ? [{ ...record.response, student: student.email }] : [];
   }) : [];
+  const personal = snapshot.personal.data as { code?: string; createdAt?: number; response?: QuizResponse } | null;
+  const ownResponse = personal?.code === shared?.code && personal?.createdAt === shared?.createdAt ? personal?.response ?? null : null;
   const session = shared ? { ...shared, responses: [...(shared.responses ?? []), ...responses] } : null;
   function mutate(fn: (session: QuizSession) => QuizSession) {
     if (!user || !session) return Promise.resolve(false);
@@ -187,5 +189,5 @@ export function useQuizSession() {
   function start(value: QuizSession) { if (user?.role === "teacher") update("shared", user.id, () => value); }
   function stop() { mutate((value) => ({ ...value, status: "closed" })); }
   function reset() { if (user?.role === "teacher") update("shared", user.id, () => null); }
-  return { session, ready, error, mutate, start, stop, reset };
+  return { session, ownResponse, ready, error, mutate, start, stop, reset };
 }

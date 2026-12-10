@@ -15,7 +15,7 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 type Phase = "join" | "answer" | "done";
 
 export default function StudentQuizPage() {
-  const { session, ready, error: syncError, mutate } = useQuizSession();
+  const { session, ownResponse, ready, error: syncError, mutate } = useQuizSession();
 
   const [phase, setPhase] = useState<Phase>("join");
   const [code, setCode] = useState("");
@@ -24,6 +24,15 @@ export default function StudentQuizPage() {
   const [result, setResult] = useState<QuizResponse | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const savedResult = JSON.stringify(ownResponse);
+  useEffect(() => {
+    const saved = JSON.parse(savedResult) as QuizResponse | null;
+    if (saved) {
+      setResult(saved);
+      setPhase("done");
+    }
+  }, [savedResult]);
 
   useEffect(() => {
     setName((prev) => prev || randomStudentName());
