@@ -82,8 +82,12 @@ export function useClassroom(kind: ClassroomKind) {
           if (response.status === 409) continue;
           const result = await response.json();
           if (!response.ok) throw new Error(result.error ?? "保存失败");
-          const next = await fetchSnapshot(kind);
-          if (activeUser.current === user.id && pending.current === 1) apply(next);
+          try {
+            const next = await fetchSnapshot(kind);
+            if (activeUser.current === user.id && pending.current === 1) apply(next);
+          } catch {
+            setError("内容已保存，最新显示暂时刷新失败，请稍后刷新页面。");
+          }
           return true;
         }
         throw new Error("数据正在被同时修改，请重试");
