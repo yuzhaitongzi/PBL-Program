@@ -25,6 +25,14 @@ export default function StudentQuizPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const sessionKey = session ? `${session.code}:${session.createdAt}` : "";
+  useEffect(() => {
+    setPhase("join");
+    setAnswers({});
+    setResult(null);
+    setError("");
+  }, [sessionKey]);
+
   const savedResult = JSON.stringify(ownResponse);
   useEffect(() => {
     const saved = JSON.parse(savedResult) as QuizResponse | null;

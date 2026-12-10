@@ -58,7 +58,9 @@ export function useClassroom(kind: ClassroomKind) {
     }
     setError("");
     const optimistic = current.current;
-    if (scope === "shared" || scope === "personal") {
+    if (scope === "personal" && kind === "quiz") {
+      // A submitted answer is displayed only after the server confirms it.
+    } else if (scope === "shared" || scope === "personal") {
       apply({ ...optimistic, [scope]: { ...optimistic[scope], data: transform(optimistic[scope].data) } });
     } else {
       apply({ ...optimistic, students: optimistic.students.map((student) => student.userId === targetId
