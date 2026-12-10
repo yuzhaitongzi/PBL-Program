@@ -7,8 +7,10 @@ import {
   type AccountRole, type AccountUser,
 } from "../src/lib/account-contract";
 
-import { LEARNING_PATH, LEARNING_SUMMARY_PATH } from "../src/lib/learning-contract";
-import { readLearning, saveLearning, summarizeLearning } from "./learning";
+import { LEARNING_PATH, LEARNING_SUMMARY_PATH, LEARNING_STUDENTS_PATH } from "../src/lib/learning-contract";
+import { readLearning, readStudents, saveLearning, summarizeLearning } from "./learning";
+import { CLASSROOM_PATH } from "../src/lib/classroom-contract";
+import { readClassroom, writeClassroom } from "./classroom";
 
 type Env = {
   DB: D1Database;
@@ -156,7 +158,7 @@ async function handle(request: Request, env: Env) {
     const response = await auth.handler(new Request(new URL(path, env.APP_ORIGIN), request));
     return response.ok && deliveryError ? json({ error: deliveryError }, 502) : response;
   }
-  if (![ACCOUNT_PATH, PROGRESS_PATH, LEARNING_PATH, LEARNING_SUMMARY_PATH].includes(path)) return json({ error: "接口不存在" }, 404);
+  if (![ACCOUNT_PATH, PROGRESS_PATH, LEARNING_PATH, LEARNING_SUMMARY_PATH, LEARNING_STUDENTS_PATH, CLASSROOM_PATH].includes(path)) return json({ error: "接口不存在" }, 404);
 
   const session = await makeAuth(env).api.getSession({ headers: request.headers, query: { disableRefresh: true } });
   const email = session?.user.email.toLowerCase();
@@ -168,8 +170,19 @@ async function handle(request: Request, env: Env) {
     return json({ user, completedSections: user ? await completedSections(env.DB, user.id) : [] });
   }
   if (!user) return json({ error: "请重新登录后继续" }, 401);
+  if (path === CLASSROOM_PATH && request.method === "GET") {
+    const snapshot = await readClassroom(env.DB, user, new URL(request.url).searchParams.get("kind"));
+    return snapshot ? json(snapshot) : json({ error: "教学类型无效" }, 400);
+  }
+  if (path === CLASSROOM_PATH && request.method === "POST") {
+    const result = await writeClassroom(env.DB, user, await request.json().catch(() => null));
+    return json(result, result.status);
+  }
   if (path === LEARNING_SUMMARY_PATH && request.method === "GET") {
     return user.role === "teacher" ? json(await summarizeLearning(env.DB)) : json({ error: "需要教师账号" }, 403);
+  }
+  if (path === LEARNING_STUDENTS_PATH && request.method === "GET") {
+    return user.role === "teacher" ? json(await readStudents(env.DB)) : json({ error: "需要教师账号" }, 403);
   }
   if (path === LEARNING_PATH && request.method === "GET") return json(await readLearning(env.DB, user.id));
   if (path === LEARNING_PATH && request.method === "POST") {

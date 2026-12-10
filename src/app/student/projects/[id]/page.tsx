@@ -30,7 +30,7 @@ export default function ProjectWorkbenchPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { board, mutate } = useProjectBoard();
+  const { board, mutate, ready, error } = useProjectBoard();
 
   const [draft, setDraft] = useState({
     deliverable: "report" as ProjectSubmission["deliverable"],
@@ -45,14 +45,16 @@ export default function ProjectWorkbenchPage({
 
   const project = board.projects.find((p) => p.id === id);
 
+  const selfEvaluation = JSON.stringify(board.evaluations.find(
+    (x) => x.projectId === id && x.role === "self",
+  ) ?? null);
   useEffect(() => {
-    const e = board.evaluations.find(
-      (x) => x.projectId === id && x.role === "self",
-    );
+    const e = JSON.parse(selfEvaluation);
     setSelfScores(e?.scores ?? {});
     setSelfComment(e?.comment ?? "");
-  }, [id, board.evaluations]);
+  }, [id, selfEvaluation]);
 
+  if (!ready) return <p role="status">{error ? `加载失败：${error}` : "正在加载项目…"}</p>;
   if (!project) {
     return (
       <div className="space-y-4">
@@ -91,7 +93,7 @@ export default function ProjectWorkbenchPage({
     });
   }
 
-  function submitWork() {
+  async function submitWork() {
     if (!project || !draft.title.trim()) return;
     const sub: ProjectSubmission = {
       id: uid("sub"),
@@ -103,18 +105,19 @@ export default function ProjectWorkbenchPage({
       images: draft.images,
       submittedAt: Date.now(),
     };
-    mutate((b) => ({ ...b, submissions: [sub, ...b.submissions] }));
-    setDraft({
+    const saved = await mutate((b) => ({ ...b, submissions: [sub, ...b.submissions] }));
+    if (saved) setDraft((current) => current === draft ? {
       deliverable: "report",
       title: "",
       summary: "",
       link: "",
       images: [],
-    });
+    } : current);
   }
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">同步失败：{error}</p>}
       <Link href="/student/projects" className="text-sm text-blue-600 hover:underline">
         ← 返回项目列表
       </Link>

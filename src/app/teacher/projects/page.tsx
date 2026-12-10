@@ -37,7 +37,7 @@ function fromDateInput(s: string): number | null {
 }
 
 export default function TeacherProjectsPage() {
-  const { board, mutate, resetAll } = useProjectBoard();
+  const { board, mutate, resetAll, ready, error, importLegacy, students, studentId, setStudentId } = useProjectBoard();
   const [selectedId, setSelectedId] = useState<string>("");
   const [startDate, setStartDate] = useState<string>("");
   const [saved, setSaved] = useState(false);
@@ -50,13 +50,14 @@ export default function TeacherProjectsPage() {
     }
   }, [board.projects, selectedId]);
 
+  const teacherEvaluation = JSON.stringify(board.evaluations.find(
+    (e) => e.projectId === selectedId && e.role === "teacher",
+  ) ?? null);
   useEffect(() => {
-    const t = board.evaluations.find(
-      (e) => e.projectId === selectedId && e.role === "teacher",
-    );
+    const t = JSON.parse(teacherEvaluation);
     setTScores(t?.scores ?? {});
     setTComment(t?.comment ?? "");
-  }, [selectedId, board.evaluations]);
+  }, [selectedId, studentId, teacherEvaluation]);
 
   const project = board.projects.find((p) => p.id === selectedId) ?? null;
 
@@ -119,6 +120,9 @@ export default function TeacherProjectsPage() {
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">同步失败：{error}</p>}
+      {!ready && <p className="text-sm text-slate-500">正在加载云端项目…</p>}
+      <button className="text-sm text-blue-600 underline" disabled={!ready} onClick={() => { if (confirm("将本浏览器的旧项目导入云端？")) importLegacy(); }}>导入本浏览器旧项目</button>
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -577,8 +581,12 @@ export default function TeacherProjectsPage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-sm font-semibold text-slate-900">学生进度与提交</h2>
               <p className="mt-1 text-xs text-slate-500">
-                当前为本机记录；接入数据库后此处将显示每个学生的进度。
+                选择学生后查看该账号的进度、作品和评价。
               </p>
+              <select value={studentId} onChange={(event) => setStudentId(event.target.value)} className="mt-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                <option value="">请选择学生账号</option>
+                {students.map((student) => <option key={student.userId} value={student.userId}>{student.email}</option>)}
+              </select>
               {(() => {
                 const prog = projectProgress(board, project);
                 const subs = board.submissions.filter(
@@ -600,6 +608,15 @@ export default function TeacherProjectsPage() {
                         />
                       </div>
                     </div>
+                    {studentId && project.milestones.map((milestone) => {
+                      const entry = board.progress[project.id]?.[milestone.id];
+                      if (!entry) return null;
+                      return <div key={milestone.id} className="rounded-xl border border-slate-100 p-3 text-sm text-slate-600">
+                        <p className="font-medium">{milestone.title} · {entry.done ? "已完成" : "进行中"}</p>
+                        {entry.inquiry && <p className="mt-1 whitespace-pre-wrap">探究记录：{entry.inquiry}</p>}
+                        {entry.reflection && <p className="mt-1 whitespace-pre-wrap">反思：{entry.reflection}</p>}
+                      </div>;
+                    })}
                     {subs.length === 0 ? (
                       <p className="text-xs text-slate-400">还没有提交作品</p>
                     ) : (
@@ -744,6 +761,7 @@ export default function TeacherProjectsPage() {
                         className="mt-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm leading-6 outline-none focus:border-blue-400"
                       />
                       <button
+                        disabled={!studentId}
                         onClick={() => {
                           const existing = board.evaluations.find(
                             (e) => e.projectId === project.id && e.role === "teacher",
@@ -765,7 +783,7 @@ export default function TeacherProjectsPage() {
                               : [...b.evaluations, record],
                           }));
                         }}
-                        className="mt-3 rounded-lg bg-slate-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-slate-700"
+                        className="mt-3 rounded-lg bg-slate-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-40"
                       >
                         保存教师评分
                       </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useClassroom } from "@/lib/classroom";
 import type { Question, QuestionType } from "@/content/questions";
 import { isAutoGradable } from "@/lib/diagnostic";
 
@@ -166,65 +166,26 @@ export function randomResponse(session: QuizSession): QuizResponse {
   };
 }
 
-/**
- * 课堂快测会话。
- *
- * 当前实现：数据存在浏览器本地，并通过 storage 事件在标签页之间同步，
- * 因此同一台电脑上开两个标签页就能演示「教师大屏 + 学生答题」的实时效果。
- * 换成真实课堂时，把 load/save 替换为服务端接口 + WebSocket 即可，
- * 页面组件无需改动。
- */
 export function useQuizSession() {
-  const [session, setSession] = useState<QuizSession | null>(null);
-  const [ready, setReady] = useState(false);
-  const ref = useRef<QuizSession | null>(null);
-
-  useEffect(() => {
-    const initial = loadQuizSession();
-    ref.current = initial;
-    setSession(initial);
-    setReady(true);
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === QUIZ_KEY || e.key === null) {
-        const next = loadQuizSession();
-        ref.current = next;
-        setSession(next);
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  const mutate = useCallback((fn: (s: QuizSession) => QuizSession) => {
-    const cur = ref.current;
-    if (!cur) return;
-    const next = fn(cur);
-    ref.current = next;
-    saveQuizSession(next);
-    setSession(next);
-  }, []);
-
-  const start = useCallback((s: QuizSession) => {
-    ref.current = s;
-    saveQuizSession(s);
-    setSession(s);
-  }, []);
-
-  const stop = useCallback(() => {
-    const cur = ref.current;
-    if (!cur) return;
-    const next: QuizSession = { ...cur, status: "closed" };
-    ref.current = next;
-    saveQuizSession(next);
-    setSession(next);
-  }, []);
-
-  const reset = useCallback(() => {
-    ref.current = null;
-    clearQuizSession();
-    setSession(null);
-  }, []);
-
-  return { session, ready, mutate, start, stop, reset };
+  const { snapshot, ready, error, update, user } = useClassroom("quiz");
+  const shared = snapshot.shared.data as QuizSession | null;
+  const responses = user?.role === "teacher" ? snapshot.students.flatMap((student) => {
+    const record = student.document.data as { code?: string; createdAt?: number; response?: QuizResponse } | null;
+    return record && record.code === shared?.code && record.createdAt === shared?.createdAt && record.response ? [{ ...record.response, student: student.email }] : [];
+  }) : [];
+  const session = shared ? { ...shared, responses: [...(shared.responses ?? []), ...responses] } : null;
+  function mutate(fn: (session: QuizSession) => QuizSession) {
+    if (!user || !session) return Promise.resolve(false);
+    if (user.role === "teacher") {
+      return update("shared", user.id, (data) => data ? fn(data as QuizSession) : data);
+    } else {
+      const next = fn(session);
+      const response = next.responses[next.responses.length - 1];
+      return response ? update("personal", user.id, () => ({ code: session.code, createdAt: session.createdAt, response })) : Promise.resolve(false);
+    }
+  }
+  function start(value: QuizSession) { if (user?.role === "teacher") update("shared", user.id, () => value); }
+  function stop() { mutate((value) => ({ ...value, status: "closed" })); }
+  function reset() { if (user?.role === "teacher") update("shared", user.id, () => null); }
+  return { session, ready, error, mutate, start, stop, reset };
 }

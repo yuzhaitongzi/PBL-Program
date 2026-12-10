@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useClassroom } from "@/lib/classroom";
 import type { Chapter, SectionResource } from "@/content/course";
 import type { Question } from "@/content/questions";
 
@@ -23,6 +23,7 @@ export type TaskQuestion = {
   taskId: string;
   text: string;
   at: number;
+  student?: string;
 };
 
 export type TaskBoard = {
@@ -180,41 +181,45 @@ export function buildGuide(args: {
   return lines.join("\n");
 }
 
-/** 任务看板：数据存本地并通过 storage 事件在标签页之间同步 */
 export function useTaskBoard() {
-  const [board, setBoard] = useState<TaskBoard>(EMPTY_BOARD);
-  const [ready, setReady] = useState(false);
-  const ref = useRef<TaskBoard>(EMPTY_BOARD);
-
-  useEffect(() => {
-    const initial = loadTaskBoard();
-    ref.current = initial;
-    setBoard(initial);
-    setReady(true);
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === TASK_KEY || e.key === null) {
-        const next = loadTaskBoard();
-        ref.current = next;
-        setBoard(next);
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  const mutate = useCallback((fn: (b: TaskBoard) => TaskBoard) => {
-    const next = fn(ref.current);
-    ref.current = next;
-    saveTaskBoard(next);
-    setBoard(next);
-  }, []);
-
-  const resetAll = useCallback(() => {
-    ref.current = EMPTY_BOARD;
-    clearTaskBoard();
-    setBoard(EMPTY_BOARD);
-  }, []);
-
-  return { board, ready, mutate, resetAll };
+  const { snapshot, ready, error, update, user } = useClassroom("tasks");
+  const shared = (snapshot.shared.data ?? EMPTY_BOARD) as TaskBoard;
+  const personal = (snapshot.personal.data ?? EMPTY_BOARD) as TaskBoard;
+  const studentBoards = snapshot.students.map((student) => ({ ...student, board: (student.document.data ?? EMPTY_BOARD) as TaskBoard }));
+  const board: TaskBoard = {
+    tasks: shared.tasks ?? [],
+    completions: user?.role === "teacher" ? {} : personal.completions ?? {},
+    questions: user?.role === "teacher" ? studentBoards.flatMap((student) => (student.board.questions ?? []).map((question) => ({ ...question, student: student.email }))) : personal.questions ?? [],
+  };
+  function mutate(fn: (board: TaskBoard) => TaskBoard) {
+    if (!user) return Promise.resolve(false);
+    if (user.role === "teacher") {
+      return update("shared", user.id, (data) => {
+        const previous = (data ?? EMPTY_BOARD) as TaskBoard;
+        return { tasks: fn({ ...board, tasks: previous.tasks ?? [] }).tasks };
+      });
+    } else {
+      return update("personal", user.id, (data) => {
+        const previous = (data ?? EMPTY_BOARD) as TaskBoard;
+        const revised = fn({ ...board, completions: previous.completions ?? {}, questions: previous.questions ?? [] });
+        return { completions: revised.completions, questions: revised.questions };
+      });
+    }
+  }
+  function importLegacy() {
+    if (!user) return;
+    const legacy = loadTaskBoard();
+    if (user.role === "teacher") {
+      update("shared", user.id, (data) => {
+        const previous = (data ?? EMPTY_BOARD) as TaskBoard;
+        return { tasks: [...(previous.tasks ?? []), ...legacy.tasks.filter((task) => !(previous.tasks ?? []).some((item) => item.id === task.id))] };
+      });
+    } else {
+      update("personal", user.id, (data) => {
+        const previous = (data ?? EMPTY_BOARD) as TaskBoard;
+        return { completions: { ...legacy.completions, ...previous.completions }, questions: [...(previous.questions ?? []), ...legacy.questions.filter((question) => !(previous.questions ?? []).some((item) => item.id === question.id))] };
+      });
+    }
+  }
+  return { board, ready, error, mutate, importLegacy, resetAll: () => mutate((value) => ({ ...value, tasks: [] })), students: studentBoards };
 }

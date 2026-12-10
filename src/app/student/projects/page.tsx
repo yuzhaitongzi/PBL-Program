@@ -4,13 +4,16 @@ import Link from "next/link";
 import { DELIVERABLE_LABEL, currentMilestone, formatDate, projectProgress, useProjectBoard } from "@/lib/project";
 
 export default function StudentProjectsPage() {
-  const { board } = useProjectBoard();
+  const { board, ready, error, importLegacy } = useProjectBoard();
   const projects = board.projects
     .filter((p) => p.published)
     .sort((a, b) => b.createdAt - a.createdAt);
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">同步失败：{error}</p>}
+      {!ready && <p className="text-sm text-slate-500">正在加载云端项目…</p>}
+      <button className="text-sm text-blue-600 underline" disabled={!ready} onClick={() => { if (confirm("确认本浏览器的旧项目进度属于当前账号，并导入？")) importLegacy(); }}>导入本浏览器旧项目进度</button>
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <Link href="/student" className="text-xs text-blue-600 hover:underline">
           ← 返回课程地图
@@ -22,7 +25,7 @@ export default function StudentProjectsPage() {
         </p>
       </section>
 
-      {projects.length === 0 ? (
+      {ready && projects.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center">
           <p className="text-sm text-slate-500">老师还没有发布项目。</p>
         </section>

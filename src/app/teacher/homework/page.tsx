@@ -19,7 +19,7 @@ const ERROR_KINDS: ErrorKind[] = ["knowledge", "method", "careless"];
 
 export default function TeacherHomeworkPage() {
   const { questions, visibleChapterIds, activeMajor } = useAppState();
-  const { board, mutate, resetAll } = useHomeworkBoard();
+  const { board, mutate, resetAll, ready, error, importLegacy } = useHomeworkBoard();
 
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<string[]>(() => visibleChapterIds);
@@ -85,6 +85,9 @@ export default function TeacherHomeworkPage() {
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">同步失败：{error}</p>}
+      {!ready && <p className="text-sm text-slate-500">正在加载云端作业…</p>}
+      <button className="text-sm text-blue-600 underline" disabled={!ready} onClick={() => { if (confirm("将本浏览器的旧作业导入云端？")) importLegacy(); }}>导入本浏览器旧作业</button>
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -100,7 +103,7 @@ export default function TeacherHomeworkPage() {
           {board.homeworks.length > 0 ? (
             <button
               onClick={() => {
-                if (confirm("确定删除全部作业与提交记录吗？")) resetAll();
+                if (confirm("确定删除全部已发布作业吗？学生已提交的学习记录会保留。")) resetAll();
               }}
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-500 transition hover:border-red-300 hover:text-red-600"
             >
@@ -205,26 +208,20 @@ export default function TeacherHomeworkPage() {
         </label>
 
         <button
-          onClick={() => {
+          onClick={async () => {
             const items = buildHomeworkItems(questions, picked, count);
             if (items.length === 0) return;
-            mutate((b) => ({
+            const homework = {
+              id: crypto.randomUUID(),
+              title: title.trim() || `${new Date().getMonth() + 1} 月 ${new Date().getDate()} 日课后作业`,
+              chapterIds: picked, items, dueAt: due ? new Date(due).getTime() : null,
+              createdAt: Date.now(), closed: false,
+            };
+            const saved = await mutate((b) => ({
               ...b,
-              homeworks: [
-                {
-                  id: `hw-${Date.now().toString(36)}`,
-                  title:
-                    title.trim() ||
-                    `${new Date().getMonth() + 1} 月 ${new Date().getDate()} 日课后作业`,
-                  chapterIds: picked,
-                  items,
-                  dueAt: due ? new Date(due).getTime() : null,
-                  createdAt: Date.now(),
-                  closed: false,
-                },
-                ...b.homeworks,
-              ],
+              homeworks: [homework, ...b.homeworks],
             }));
+            if (!saved) return;
             setTitle("");
             setDue("");
           }}

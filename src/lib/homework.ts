@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useClassroom } from "@/lib/classroom";
+import { accountRequest } from "@/components/account-state";
+import { LEARNING_STUDENTS_PATH, type StudentLearningOverview } from "@/lib/learning-contract";
 import type { Difficulty, Question, QuestionType } from "@/content/questions";
 import { isAutoGradable, masteryByPoint, type DiagnosticItem } from "@/lib/diagnostic";
 
@@ -116,40 +119,35 @@ export function saveHomeworkBoard(board: HomeworkBoard): void {
 }
 
 export function useHomeworkBoard() {
-  const [board, setBoard] = useState<HomeworkBoard>(EMPTY_HOMEWORK_BOARD);
-  const [ready, setReady] = useState(false);
-  const ref = useRef<HomeworkBoard>(EMPTY_HOMEWORK_BOARD);
-
+  const { snapshot, ready, error, update, user } = useClassroom("homework");
+  const [students, setStudents] = useState<StudentLearningOverview[]>([]);
   useEffect(() => {
-    const initial = loadHomeworkBoard();
-    ref.current = initial;
-    setBoard(initial);
-    setReady(true);
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === HOMEWORK_KEY || e.key === null) {
-        const next = loadHomeworkBoard();
-        ref.current = next;
-        setBoard(next);
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  const mutate = useCallback((fn: (b: HomeworkBoard) => HomeworkBoard) => {
-    const next = fn(ref.current);
-    ref.current = next;
-    saveHomeworkBoard(next);
-    setBoard(next);
-  }, []);
-
-  const resetAll = useCallback(() => {
-    ref.current = EMPTY_HOMEWORK_BOARD;
-    window.localStorage.removeItem(HOMEWORK_KEY);
-    setBoard(EMPTY_HOMEWORK_BOARD);
-  }, []);
-
-  return { board, ready, mutate, resetAll };
+    if (user?.role !== "teacher") return;
+    let active = true;
+    const load = () => accountRequest<StudentLearningOverview[]>(LEARNING_STUDENTS_PATH).then((data) => { if (active) setStudents(data); }).catch(() => {});
+    void load();
+    const timer = window.setInterval(load, 10000);
+    return () => { active = false; clearInterval(timer); };
+  }, [user]);
+  const shared = (snapshot.shared.data ?? EMPTY_HOMEWORK_BOARD) as HomeworkBoard;
+  const board: HomeworkBoard = { homeworks: shared.homeworks ?? [], practice: [],
+    submissions: students.flatMap((student) => student.records.submission.map(({ submission }) => ({ ...submission, student: student.email }))) };
+  function mutate(fn: (board: HomeworkBoard) => HomeworkBoard) {
+    if (user?.role !== "teacher") return Promise.resolve(false);
+    return update("shared", user.id, (data) => {
+      const previous = (data ?? EMPTY_HOMEWORK_BOARD) as HomeworkBoard;
+      return { homeworks: fn({ ...board, homeworks: previous.homeworks ?? [] }).homeworks };
+    });
+  }
+  function importLegacy() {
+    if (user?.role !== "teacher") return;
+    const legacy = loadHomeworkBoard();
+    update("shared", user.id, (data) => {
+      const previous = (data ?? EMPTY_HOMEWORK_BOARD) as HomeworkBoard;
+      return { homeworks: [...(previous.homeworks ?? []), ...legacy.homeworks.filter((homework) => !(previous.homeworks ?? []).some((item) => item.id === homework.id))] };
+    });
+  }
+  return { board, ready, error, mutate, importLegacy, resetAll: () => mutate((value) => ({ ...value, homeworks: [] })) };
 }
 
 export function snapshotItem(q: Question): HomeworkItem {

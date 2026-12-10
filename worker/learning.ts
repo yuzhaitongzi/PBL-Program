@@ -1,5 +1,27 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { learningChange, type LearningRecords, type LearningSnapshot, type LearningSummary } from "../src/lib/learning-contract";
+import { learningChange, type LearningRecords, type LearningSnapshot, type LearningSummary, type StudentLearningOverview } from "../src/lib/learning-contract";
+
+export async function readStudents(db: D1Database): Promise<StudentLearningOverview[]> {
+  const [users, sections, records] = await db.batch([
+    db.prepare(`SELECT id, email FROM "user" WHERE id IN (
+      SELECT user_id FROM section_progress UNION SELECT user_id FROM learning_record
+    ) ORDER BY email`),
+    db.prepare("SELECT user_id, section_id FROM section_progress ORDER BY section_id"),
+    db.prepare("SELECT user_id, kind, payload FROM learning_record"),
+  ]);
+  const result = (users.results as { id: string; email: string }[]).map((user) => ({
+    userId: user.id, email: user.email, completedSections: [] as string[],
+    records: { diagnostic: [], practice: [], submission: [] } as LearningRecords,
+  }));
+  const byId = new Map(result.map((student) => [student.userId, student]));
+  for (const row of sections.results as { user_id: string; section_id: string }[]) {
+    byId.get(row.user_id)?.completedSections.push(row.section_id);
+  }
+  for (const row of records.results as { user_id: string; kind: keyof LearningRecords; payload: string }[]) {
+    byId.get(row.user_id)?.records[row.kind].push(JSON.parse(row.payload));
+  }
+  return result;
+}
 
 export async function readLearning(db: D1Database, userId: string): Promise<LearningSnapshot> {
   const rows = await db.prepare(

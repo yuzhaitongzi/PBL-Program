@@ -21,7 +21,7 @@ const COUNT_OPTIONS = [5, 10, 15, 20];
 
 export default function TeacherQuizPage() {
   const { questions, visibleChapterIds, activeMajor } = useAppState();
-  const { session, mutate, start, stop, reset } = useQuizSession();
+  const { session, mutate, start, stop, reset, ready, error } = useQuizSession();
 
   const [selectedChapters, setSelectedChapters] = useState<string[]>(
     () => visibleChapterIds,
@@ -78,6 +78,8 @@ export default function TeacherQuizPage() {
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">同步失败：{error}</p>}
+      {!ready && <p className="text-sm text-slate-500">正在加载云端快测…</p>}
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -104,8 +106,7 @@ export default function TeacherQuizPage() {
           ) : null}
         </div>
         <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-xs text-amber-700">
-          当前为学生端与教师端在同一浏览器标签页之间实时同步，可用来演示完整流程。
-          真实课堂（多台设备）需接入服务器与 WebSocket，替换的只是数据同步层。
+          学生可在自己的设备上使用课堂码参加，答题统计约每 10 秒更新。
         </p>
       </section>
 

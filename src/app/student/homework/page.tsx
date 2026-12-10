@@ -18,7 +18,7 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 export default function StudentHomeworkPage() {
   const { pushRule, activeMajor } = useAppState();
-  const { board: { homeworks: localHomeworks } } = useHomeworkBoard();
+  const { board: { homeworks: localHomeworks }, ready, error } = useHomeworkBoard();
   const { records, pending, save } = useStudentLearning();
   const diagnostics = records.diagnostic;
   const homeworksById = new Map(localHomeworks.map((homework) => [homework.id, homework]));
@@ -69,6 +69,8 @@ export default function StudentHomeworkPage() {
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">加载作业失败：{error}</p>}
+      {!ready && <p className="text-sm text-slate-500">正在加载云端作业…</p>}
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <Link href="/student" className="text-xs text-blue-600 hover:underline">
           ← 返回课程地图
@@ -80,7 +82,7 @@ export default function StudentHomeworkPage() {
         </p>
       </section>
 
-      {homeworks.length === 0 ? (
+      {ready && homeworks.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center">
           <p className="text-sm text-slate-500">老师还没有布置作业。</p>
         </section>

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const LEARNING_PATH = "/api/account/learning";
 export const LEARNING_SUMMARY_PATH = "/api/account/learning-summary";
+export const LEARNING_STUDENTS_PATH = "/api/account/learning-students";
 export const LEARNING_BODY_LIMIT = 256 * 1024;
 
 const id = z.string().min(1).max(200);
@@ -54,6 +55,12 @@ export type LearningRecords = {
   [K in SavedChange["action"]]: Extract<SavedChange, { action: K }>["record"][];
 };
 export type LearningSnapshot = { userId: string; records: LearningRecords };
+export type StudentLearningOverview = {
+  userId: string;
+  email: string;
+  completedSections: string[];
+  records: LearningRecords;
+};
 
 export type LearningSummary = {
   students: number;

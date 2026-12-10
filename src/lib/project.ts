@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { useClassroom } from "@/lib/classroom";
 
 export const PROJECT_KEY = "et.projects.v1";
 
@@ -239,40 +240,58 @@ export function saveProjectBoard(board: ProjectBoard): void {
 }
 
 export function useProjectBoard() {
-  const [board, setBoard] = useState<ProjectBoard>(EMPTY_PROJECT_BOARD);
-  const [ready, setReady] = useState(false);
-  const ref = useRef<ProjectBoard>(EMPTY_PROJECT_BOARD);
-
-  useEffect(() => {
-    const initial = loadProjectBoard();
-    ref.current = initial;
-    setBoard(initial);
-    setReady(true);
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === PROJECT_KEY || e.key === null) {
-        const next = loadProjectBoard();
-        ref.current = next;
-        setBoard(next);
+  const { snapshot, ready, error, update, user } = useClassroom("projects");
+  const [studentId, setStudentId] = useState("");
+  const selected = snapshot.students.find((student) => student.userId === studentId);
+  const shared = (snapshot.shared.data ?? EMPTY_PROJECT_BOARD) as ProjectBoard;
+  const personal = (user?.role === "teacher" ? selected?.document.data : snapshot.personal.data) as ProjectBoard | null;
+  const evaluation = (user?.role === "teacher" ? selected?.evaluation.data : snapshot.evaluation.data) as Evaluation[] | null;
+  const board: ProjectBoard = useMemo(() => ({
+    projects: shared.projects ?? [], progress: personal?.progress ?? {},
+    submissions: personal?.submissions ?? [],
+    evaluations: [...(personal?.evaluations ?? []), ...(evaluation ?? [])],
+  }), [shared, personal, evaluation]);
+  function mutate(fn: (board: ProjectBoard) => ProjectBoard) {
+    if (!user) return Promise.resolve(false);
+    const next = fn(board);
+    if (user.role === "teacher") {
+      if (JSON.stringify(next.projects) !== JSON.stringify(board.projects)) {
+        update("shared", user.id, (data) => {
+          const previous = (data ?? EMPTY_PROJECT_BOARD) as ProjectBoard;
+          return { projects: fn({ ...board, projects: previous.projects ?? [] }).projects };
+        });
       }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  const mutate = useCallback((fn: (b: ProjectBoard) => ProjectBoard) => {
-    const next = fn(ref.current);
-    ref.current = next;
-    saveProjectBoard(next);
-    setBoard(next);
-  }, []);
-
-  const resetAll = useCallback(() => {
-    ref.current = EMPTY_PROJECT_BOARD;
-    window.localStorage.removeItem(PROJECT_KEY);
-    setBoard(EMPTY_PROJECT_BOARD);
-  }, []);
-
-  return { board, ready, mutate, resetAll };
+      if (JSON.stringify(next.evaluations) !== JSON.stringify(board.evaluations) && studentId) {
+        update("evaluation", studentId, () => next.evaluations.filter((item) => item.role === "teacher"));
+      }
+    } else {
+      return update("personal", user.id, (data) => {
+        const previous = (data ?? EMPTY_PROJECT_BOARD) as ProjectBoard;
+        const revised = fn({ ...board, progress: previous.progress ?? {}, submissions: previous.submissions ?? [], evaluations: [...(previous.evaluations ?? []), ...(evaluation ?? [])] });
+        return { progress: revised.progress, submissions: revised.submissions, evaluations: revised.evaluations.filter((item) => item.role === "self") };
+      });
+    }
+    return Promise.resolve(true);
+  }
+  function resetAll() { mutate((value) => ({ ...value, projects: [] })); }
+  function importLegacy() {
+    if (!user) return;
+    const legacy = loadProjectBoard();
+    if (user.role === "teacher") {
+      update("shared", user.id, (data) => {
+        const previous = (data ?? EMPTY_PROJECT_BOARD) as ProjectBoard;
+        return { projects: [...(previous.projects ?? []), ...legacy.projects.filter((p) => !(previous.projects ?? []).some((item) => item.id === p.id))] };
+      });
+    } else {
+      update("personal", user.id, (data) => {
+        const previous = (data ?? EMPTY_PROJECT_BOARD) as ProjectBoard;
+        return { progress: { ...legacy.progress, ...previous.progress },
+          submissions: [...(previous.submissions ?? []), ...legacy.submissions.filter((s) => !(previous.submissions ?? []).some((item) => item.id === s.id))],
+          evaluations: [...(previous.evaluations ?? []), ...legacy.evaluations.filter((e) => e.role === "self" && !(previous.evaluations ?? []).some((item) => item.id === e.id))] };
+      });
+    }
+  }
+  return { board, ready, error, mutate, resetAll, importLegacy, students: snapshot.students, studentId, setStudentId };
 }
 
 export function projectProgress(board: ProjectBoard, project: Project) {

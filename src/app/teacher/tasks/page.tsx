@@ -6,7 +6,6 @@ import { useAppState } from "@/components/app-state";
 import { chapters, type SectionResource } from "@/content/course";
 import {
   buildGuide,
-  completionOf,
   formatDue,
   sectionsOf,
   useTaskBoard,
@@ -15,7 +14,7 @@ import {
 
 export default function TeacherTasksPage() {
   const { questions, getResource } = useAppState();
-  const { board, mutate, resetAll } = useTaskBoard();
+  const { board, mutate, resetAll, ready, error, importLegacy, students } = useTaskBoard();
 
   const [title, setTitle] = useState("");
   const [pickedChapters, setPickedChapters] = useState<string[]>([]);
@@ -68,6 +67,9 @@ export default function TeacherTasksPage() {
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">同步失败：{error}</p>}
+      {!ready && <p className="text-sm text-slate-500">正在加载云端任务…</p>}
+      <button className="text-sm text-blue-600 underline" disabled={!ready} onClick={() => { if (confirm("将本浏览器的旧预习任务导入云端？")) importLegacy(); }}>导入本浏览器旧任务</button>
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -217,8 +219,10 @@ export default function TeacherTasksPage() {
             一键生成导学单
           </button>
           <button
-            onClick={() => {
-              mutate((b) => ({ ...b, tasks: [draftTask(), ...b.tasks] }));
+            onClick={async () => {
+              const task = draftTask();
+              const saved = await mutate((b) => ({ ...b, tasks: [task, ...b.tasks] }));
+              if (!saved) return;
               setTitle("");
               setPickedChapters([]);
               setExcluded([]);
@@ -266,7 +270,7 @@ export default function TeacherTasksPage() {
         ) : (
           activeTasks.map((task) => {
             const refs = sectionsOf(task, chapters);
-            const progress = completionOf(board, task.id, task.sectionIds.length);
+            const taskStudents = students.filter((student) => student.board.completions?.[task.id]?.length);
             const qs = board.questions.filter((q) => q.taskId === task.id);
             return (
               <div
@@ -284,7 +288,7 @@ export default function TeacherTasksPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-500">
-                      完成 {progress.done}/{progress.total}
+                      {taskStudents.length} 位学生已标记进度
                     </span>
                     <button
                       onClick={() =>
@@ -300,13 +304,7 @@ export default function TeacherTasksPage() {
                   </div>
                 </div>
 
-                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className="h-full rounded-full bg-blue-600"
-                    style={{ width: `${Math.round(progress.rate * 100)}%` }}
-                  />
-                </div>
-
+                {taskStudents.map((student) => <p key={student.userId} className="mt-2 text-xs text-slate-600">{student.email} · 完成 {student.board.completions[task.id].length}/{task.sectionIds.length} 节</p>)}
                 {task.goals.length > 0 ? (
                   <ul className="mt-3 space-y-1">
                     {task.goals.map((g, i) => (
@@ -338,7 +336,7 @@ export default function TeacherTasksPage() {
                     <ul className="mt-2 space-y-1.5">
                       {qs.map((q) => (
                         <li key={q.id} className="text-sm leading-6 text-slate-700">
-                          · {q.text}
+                          · {q.student ? `${q.student}：` : ""}{q.text}
                         </li>
                       ))}
                     </ul>

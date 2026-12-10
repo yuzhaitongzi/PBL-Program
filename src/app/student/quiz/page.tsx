@@ -15,7 +15,7 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 type Phase = "join" | "answer" | "done";
 
 export default function StudentQuizPage() {
-  const { session, ready, mutate } = useQuizSession();
+  const { session, ready, error: syncError, mutate } = useQuizSession();
 
   const [phase, setPhase] = useState<Phase>("join");
   const [code, setCode] = useState("");
@@ -23,6 +23,7 @@ export default function StudentQuizPage() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<QuizResponse | null>(null);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     setName((prev) => prev || randomStudentName());
@@ -43,7 +44,7 @@ export default function StudentQuizPage() {
           <h1 className="mt-2 text-xl font-semibold text-slate-900">课堂快测</h1>
         </section>
         <section className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center">
-          <p className="text-sm text-slate-500">老师还没有发起快测，请稍候。</p>
+          <p className="text-sm text-slate-500">{syncError ? `加载失败：${syncError}` : !ready ? "正在加载快测…" : "老师还没有发起快测，请稍候。"}</p>
         </section>
       </div>
     );
@@ -63,7 +64,7 @@ export default function StudentQuizPage() {
     setPhase("answer");
   }
 
-  function submit() {
+  async function submit() {
     if (!session) return;
     const score = session.questions.filter((q) =>
       gradeQuestion(q, answers[q.questionId] ?? ""),
@@ -76,7 +77,10 @@ export default function StudentQuizPage() {
       score,
       total: session.questions.length,
     };
-    mutate((s) => ({ ...s, responses: [...s.responses, response] }));
+    setSubmitting(true);
+    const saved = await mutate((s) => ({ ...s, responses: [...s.responses, response] }));
+    setSubmitting(false);
+    if (!saved) return;
     setResult(response);
     setPhase("done");
   }
@@ -85,6 +89,7 @@ export default function StudentQuizPage() {
 
   return (
     <div className="space-y-6">
+      {syncError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">同步失败：{syncError}</p>}
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <Link href="/student" className="text-xs text-blue-600 hover:underline">
           ← 返回课程地图
@@ -142,7 +147,8 @@ export default function StudentQuizPage() {
             </p>
             <button
               onClick={submit}
-              className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+              disabled={submitting}
+              className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-40"
             >
               提交答卷
             </button>

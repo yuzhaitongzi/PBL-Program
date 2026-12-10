@@ -12,7 +12,7 @@ import {
 } from "@/lib/task";
 
 export default function StudentTasksPage() {
-  const { board, mutate } = useTaskBoard();
+  const { board, mutate, ready, error, importLegacy } = useTaskBoard();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const tasks = [...board.tasks].sort((a, b) => {
@@ -31,26 +31,25 @@ export default function StudentTasksPage() {
     });
   }
 
-  function ask(taskId: string) {
+  async function ask(taskId: string) {
     const text = (drafts[taskId] ?? "").trim();
     if (!text) return;
-    mutate((b) => ({
+    const question = { id: crypto.randomUUID(), taskId, text, at: Date.now() };
+    const saved = await mutate((b) => ({
       ...b,
       questions: [
         ...b.questions,
-        {
-          id: `q-${Date.now().toString(36)}`,
-          taskId,
-          text,
-          at: Date.now(),
-        },
+        question,
       ],
     }));
-    setDrafts((prev) => ({ ...prev, [taskId]: "" }));
+    if (saved) setDrafts((prev) => ({ ...prev, [taskId]: prev[taskId] === text ? "" : prev[taskId] }));
   }
 
   return (
     <div className="space-y-6">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">同步失败：{error}</p>}
+      {!ready && <p className="text-sm text-slate-500">正在加载云端任务…</p>}
+      <button className="text-sm text-blue-600 underline" disabled={!ready} onClick={() => { if (confirm("确认本浏览器的旧预习记录属于当前账号，并导入？")) importLegacy(); }}>导入本浏览器旧预习记录</button>
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <Link href="/student" className="text-xs text-blue-600 hover:underline">
           ← 返回课程地图
@@ -62,7 +61,7 @@ export default function StudentTasksPage() {
         </p>
       </section>
 
-      {tasks.length === 0 ? (
+      {ready && tasks.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center">
           <p className="text-sm text-slate-500">老师还没有发布预习任务。</p>
         </section>
